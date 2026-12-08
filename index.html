@@ -243,11 +243,11 @@ button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visib
 /* Barra dorada y avance automático */
 html{scrollbar-width:thin;scrollbar-color:#c9a45c #2a0a16}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-track{background:#2a0a16}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#f6e3b0,#c9a45c,#9a7535);border-radius:10px;border:2px solid #2a0a16}
-#gbar{position:fixed;right:6px;top:14vh;height:72vh;width:22px;z-index:39;opacity:0;pointer-events:none;transition:opacity .6s;touch-action:none}
+#gbar{position:fixed;right:4px;top:14vh;height:72vh;width:26px;z-index:39;opacity:0;pointer-events:none;transition:opacity .6s;touch-action:none}
 #gbar.on{opacity:1;pointer-events:auto}
-#gbar .tr{position:absolute;left:10px;top:0;bottom:0;width:2px;background:linear-gradient(180deg,transparent,rgba(201,164,92,.75) 8%,rgba(201,164,92,.75) 92%,transparent);border-radius:2px}
-#gbar .fill{position:absolute;left:9px;top:0;width:4px;height:0;background:linear-gradient(180deg,#f6e3b0,#c9a45c);border-radius:4px;box-shadow:0 0 8px rgba(240,215,150,.8)}
-#gbar .th{position:absolute;left:1px;top:0;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3cf,#d9b56a 55%,#9a7535);box-shadow:0 0 0 1.5px #fbeedd,0 0 12px rgba(240,215,150,.9);cursor:grab;display:grid;place-items:center}
+#gbar .tr{position:absolute;left:11px;top:0;bottom:0;width:3px;background:linear-gradient(180deg,transparent,rgba(201,164,92,.75) 8%,rgba(201,164,92,.75) 92%,transparent);border-radius:2px}
+#gbar .fill{position:absolute;left:10px;top:0;width:4px;height:0;background:linear-gradient(180deg,#f6e3b0,#c9a45c);border-radius:4px;box-shadow:0 0 8px rgba(240,215,150,.8)}
+#gbar .th{position:absolute;left:1px;top:0;width:24px;height:24px;margin-top:-12px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3cf,#d9b56a 55%,#9a7535);box-shadow:0 0 0 1.5px #fbeedd,0 0 12px rgba(240,215,150,.9);cursor:grab;display:grid;place-items:center}
 #gbar .th svg{width:13px;height:13px;color:#5a1830}
 #autoBtn{position:fixed;bottom:14px;right:12px;z-index:40;min-height:46px;padding:0 18px;font-size:16px;background:rgba(58,12,29,.88);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--gold),0 6px 18px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .5s}
 #autoBtn.on{opacity:1;pointer-events:auto}
@@ -645,17 +645,17 @@ function petals(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)retu
  const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)&&document.body.style.overflow!=="hidden"){run();io.disconnect()}},{threshold:.4});io.observe(el);
  addEventListener("scroll",()=>{if(!done&&document.body.style.overflow!=="hidden"){const r=el.getBoundingClientRect();if(r.top<innerHeight*.85&&r.bottom>0){run();io.disconnect()}}},{passive:true})}
 // Avance automático lento y barra dorada
-const Auto=(()=>{let on=false,paused=false,idle=null,last=0,acc=0,raf=0;const SPEED=38; // px por segundo
+const Auto=(()=>{let on=false,paused=false,idle=null,last=0,acc=0,raf=0,pos=0;const SPEED=38; // px por segundo
   const btn=$("autoBtn"),gb=$("gbar"),th=gb.querySelector(".th"),fill=gb.querySelector(".fill");
   const max=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight);
   function bar(){const k=Math.min(1,scrollY/max()),h=gb.clientHeight;th.style.top=(k*h)+"px";fill.style.height=(k*h)+"px"}
   function frame(t){if(!on){raf=0;return}const dt=last?Math.min(.05,(t-last)/1000):0;last=t;
-    if(!paused&&!document.hidden){acc+=SPEED*dt;const st=Math.floor(acc);if(st>=1){acc-=st;window.scrollBy(0,st)}if(scrollY>=max()-2){stop(true);return}}
+    if(!paused&&!document.hidden){if(Math.abs(scrollY-pos)>6)pos=scrollY;pos=Math.min(max(),pos+SPEED*dt);document.documentElement.scrollTop=pos;document.body.scrollTop=pos;if(pos>=max()-2){stop(true);return}}
     raf=requestAnimationFrame(frame)}
   function setBtn(){btn.textContent=paused?"▶ Continuar recorrido":"❚❚ Pausar recorrido";btn.setAttribute("aria-pressed",!paused)}
-  function start(){if(matchMedia("(prefers-reduced-motion: reduce)").matches){btn.classList.add("on");paused=true;setBtn();return}on=true;paused=false;last=0;acc=0;setBtn();btn.classList.add("on");if(!raf)raf=requestAnimationFrame(frame)}
+  function start(){if(matchMedia("(prefers-reduced-motion: reduce)").matches){btn.classList.add("on");paused=true;setBtn();return}on=true;paused=false;last=0;acc=0;pos=scrollY;setBtn();btn.classList.add("on");if(!raf)raf=requestAnimationFrame(frame)}
   function stop(end){on=false;paused=true;setBtn();if(end)btn.textContent="↑ Volver al inicio"}
-  function hold(){if(!on)return;paused=true;setBtn();clearTimeout(idle);idle=setTimeout(()=>{if(on&&!manual){paused=false;last=0;setBtn()}},7000)}
+  function hold(){if(!on)return;paused=true;setBtn();clearTimeout(idle);idle=setTimeout(()=>{if(on&&!manual){paused=false;last=0;pos=scrollY;setBtn()}},7000)}
   let manual=false;
   ["wheel","touchstart","keydown"].forEach(ev=>addEventListener(ev,e=>{if(e.target&&e.target.closest&&e.target.closest("#autoBtn,#musicBtn,#closeBtn"))return;hold()},{passive:true}));
   document.addEventListener("focusin",e=>{if(e.target.matches("input,textarea")){paused=true;manual=true;setBtn()}});

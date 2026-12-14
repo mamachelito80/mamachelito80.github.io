@@ -238,6 +238,13 @@ const fmtDay=s=>{if(!s)return"";const d=new Date(s+"T12:00:00");return isNaN(d)?
 const phone=t=>{let d=String(t||"").replace(/\D/g,"");if(d.length===10)d="52"+d;return d};
 const waLink=(tel,msg)=>"https://wa.me/"+phone(tel)+"?text="+encodeURIComponent(msg);
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),3200)}
+// Compartir por WhatsApp u otra app (hoja de compartir del celular; en computadora abre WhatsApp Web)
+async function compartir(titulo,texto){
+  const t=titulo?titulo+"\n\n"+texto:texto;
+  if(navigator.share){try{await navigator.share({title:titulo||"Chelito",text:t});return}catch(e){if(e&&e.name==="AbortError")return}}
+  window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener");
+}
+const peso=n=>"$"+(Math.round((+n||0)*100)/100).toLocaleString("es-MX");
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok||"Copiado")}catch(e){prompt("Copia este texto:",t)}}
 
 /* ---------------- Datos ---------------- */
@@ -260,7 +267,7 @@ function D(){ // datos del evento actual
   if(!EV)return null;
   const d=S.datos[EV.id]||(S.datos[EV.id]={});
   d.invitados=d.invitados||[];d.pendientes=d.pendientes||[];d.mesas=d.mesas||[];
-  d.notas=d.notas||[];d.llegadas=d.llegadas||{};d.gracias=d.gracias||{};d.ocultos=d.ocultos||{};d.plantillas=d.plantillas||{};
+  d.notas=d.notas||[];d.gastos=d.gastos||[];d.llegadas=d.llegadas||{};d.gracias=d.gracias||{};d.ocultos=d.ocultos||{};d.plantillas=d.plantillas||{};
   return d;
 }
 const plantilla=k=>(D().plantillas[k]||PLANT[k]);
@@ -451,14 +458,14 @@ function vAntes(){
   const pases=inv.reduce((a,g)=>a+(+g.pases||1),0);
   const resp=inv.length?Math.round((inv.length-wait)/inv.length*100):0;
   const ale=[...X.por.values(),...X.sueltas].filter(r=>r.alergias&&r.asiste==="si");
-  const pend=d.pendientes,hechos=pend.filter(p=>p.hecho).length;
+  const pend=d.pendientes,hechos=pend.filter(p=>p.hecho).length,gTot=d.gastos.reduce((a,g)=>a+g.monto,0),gPag=d.gastos.filter(g=>g.pagado).reduce((a,g)=>a+g.monto,0);
   // lista de invitados filtrada
   const q=norm(UI.buscar);
   const filas=inv.map(g=>({g,s:estado(g,X)})).filter(({g,s})=>(UI.filtro==="todos"||UI.filtro===s.k)&&(!q||norm(g.nombre+" "+g.grupo+" "+g.tel).includes(q)))
     .sort((a,b)=>a.g.nombre.localeCompare(b.g.nombre,"es"));
   const chip=(k,t,n)=>`<button class="chip" data-filtro="${k}" aria-pressed="${UI.filtro===k}">${t} (${n})</button>`;
   return`<p class="phase">Antes del evento: sabe quién viene y que no se te pase nada.</p>
-  <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a><a href="#s-ale">Alergias y necesidades</a><a href="#s-pen">Pendientes</a></div>
+  <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a><a href="#s-ale">Alergias y necesidades</a><a href="#s-pen">Pendientes</a><a href="#s-gas">Gastos</a></div>
 
   <section class="sec" id="s-res"><div class="sechead"><div><h2>Resumen</h2><p>${esc(EV.fecha?fmtDay(EV.fecha):"")}${EV.lugar?" · "+esc(EV.lugar):""}</p></div></div>
     <div class="kpis">
@@ -476,6 +483,7 @@ function vAntes(){
     ${X.sueltas.length?`<div class="card" style="margin-bottom:12px;border-color:#c9a45c"><h3>Respuestas de personas que no están en tu lista (${X.sueltas.length})</h3><p class="hint" style="margin-bottom:10px">Llegaron con el enlace general. Agrégalas a tu lista o júntalas con un invitado que ya tengas.</p><div class="list">${X.sueltas.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta">${r.asiste==="si"?`<span class="badge b-ok">Confirmó · ${plural(r.personas,"persona","personas")}</span>`:`<span class="badge b-no">No asistirá</span>`}<span>${fmtDate(r.fecha)}</span>${r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}</div></div><div class="acts"><button class="btn-p btn-s" data-act="adoptar" data-id="${esc(r.id)}">Agregar a la lista</button><button class="btn-o btn-s" data-act="juntar" data-id="${esc(r.id)}">Es de alguien de mi lista</button><button class="btn-x btn-s" data-act="borrarResp" data-id="${esc(r.id)}" aria-label="Borrar respuesta de ${esc(r.nombre)}">Borrar</button></div>${r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`).join("")}</div></div>`:""}
     <div class="tools"><input type="search" id="buscar" placeholder="Buscar invitado…" value="${esc(UI.buscar)}" aria-label="Buscar invitado">
       <div class="chips">${chip("todos","Todos",inv.length)}${chip("ok","Confirmados",conf)}${chip("wait","Sin respuesta",wait)}${chip("no","No vienen",no)}</div></div>
+    ${conf?`<div class="chips" style="margin:0 0 10px"><button class="btn-g btn-s" data-act="compartirConf">Compartir lista de confirmados</button></div>`:""}
     ${wait&&UI.filtro==="wait"?`<div class="note">Toca <b>Recordar</b> en cada invitado para mandarle un recordatorio por WhatsApp ya escrito, con su enlace.</div>`:""}
     <div class="list">${filas.length?filas.map(({g,s})=>{const r=s.r;return`<div class="row">
       <div><div class="who">${esc(g.nombre)}</div><div class="meta"><span class="badge b-${s.k}">${s.t}${s.k==="ok"?" · "+plural(s.n,"persona","personas"):""}</span><span>${plural(+g.pases||1,"pase","pases")}</span>${g.grupo?`<span>${esc(g.grupo)}</span>`:""}${g.tel?`<span>📱 ${esc(g.tel)}</span>`:""}${r&&r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}${g.nota?`<span>📝 ${esc(g.nota)}</span>`:""}</div></div>
@@ -489,9 +497,15 @@ function vAntes(){
   </section>
 
   <section class="sec" id="s-pen"><div class="sechead"><div><h2>Pendientes del evento</h2><p>${hechos} de ${pend.length} listos. Anota quién se encarga de cada cosa.</p></div>
-    <div class="chips"><button class="btn-p btn-s" data-act="nuevoPen">+ Agregar pendiente</button>${pend.length<3?`<button class="btn-o btn-s" data-act="sugeridos">Usar lista sugerida</button>`:""}</div></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="nuevoPen">+ Agregar pendiente</button>${pend.length?`<button class="btn-g btn-s" data-act="compartirPen">Compartir lo que falta</button>`:""}${pend.length<3?`<button class="btn-o btn-s" data-act="sugeridos">Usar lista sugerida</button>`:""}</div></div>
     ${pend.length?`<div class="bar" aria-hidden="true"><i style="width:${Math.round(hechos/pend.length*100)}%"></i></div>`:""}
     <div class="list">${pend.length?pend.slice().sort((a,b)=>a.hecho-b.hecho||String(a.fecha||"9").localeCompare(String(b.fecha||"9"))).map(p=>`<div class="row${p.hecho?" done":""}"><div class="rowl"><input type="checkbox" class="check" data-act="togglePen" data-id="${p.id}" ${p.hecho?"checked":""} aria-label="Marcar ${esc(p.texto)} como listo"><div><div class="who">${esc(p.texto)}</div><div class="meta">${p.quien?`<span>👤 ${esc(p.quien)}</span>`:`<span>Sin responsable</span>`}${p.fecha?`<span>📅 ${esc(fmtDay(p.fecha))}</span>`:""}${p.nota?`<span>📝 ${esc(p.nota)}</span>`:""}</div></div></div><div class="acts"><button class="btn-o btn-s" data-act="editPen" data-id="${p.id}">Editar</button></div></div>`).join(""):`<div class="empty">Sin pendientes. Toca <b>Usar lista sugerida</b> para empezar con lo típico de una fiesta.</div>`}</div>
+  </section>
+
+  <section class="sec" id="s-gas"><div class="sechead"><div><h2>Gastos</h2><p>${d.gastos.length?`Total ${peso(gTot)} · pagado ${peso(gPag)} · falta ${peso(gTot-gPag)}`:"Apunta lo que cuesta cada cosa y marca lo que ya pagaste."}</p></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="nuevoGasto">+ Agregar gasto</button>${d.gastos.length?`<button class="btn-g btn-s" data-act="compartirGastos">Compartir gastos</button>`:""}</div></div>
+    ${d.gastos.length?`<div class="bar" aria-hidden="true"><i style="width:${gTot?Math.round(gPag/gTot*100):0}%"></i></div>`:""}
+    <div class="list">${d.gastos.length?d.gastos.slice().sort((a,b)=>a.pagado-b.pagado).map(g=>`<div class="row${g.pagado?" done":""}"><div class="rowl"><input type="checkbox" class="check" data-act="toggleGasto" data-id="${g.id}" ${g.pagado?"checked":""} aria-label="Marcar ${esc(g.concepto)} como pagado"><div><div class="who">${esc(g.concepto)} · ${peso(g.monto)}</div><div class="meta">${g.quien?`<span>👤 ${esc(g.quien)}</span>`:""}<span>${g.pagado?"Pagado":"Por pagar"}</span></div></div></div><div class="acts"><button class="btn-o btn-s" data-act="editGasto" data-id="${g.id}">Editar</button></div></div>`).join(""):`<div class="empty">Todavía no hay gastos. Toca <b>+ Agregar gasto</b> (por ejemplo: salón, comida, pastel, música).</div>`}</div>
   </section>`;
 }
 
@@ -541,7 +555,7 @@ function vNotas(){
   const ls=todas.filter(n=>!q||norm((n.titulo||"")+" "+(n.texto||"")).includes(q));
   return`<section class="sec"><div class="sechead"><div><h2>Bloc de notas</h2><p>Anota lo que no quieras olvidar: ideas, teléfonos, el menú, lo que dijo el salón… Solo lo ves tú y quien tenga la clave.</p></div><button class="btn-p btn-s" data-act="nuevaNota">+ Nueva nota</button></div>
     ${d.notas.length?`<div class="tools"><input type="search" id="buscarNota" placeholder="Buscar en mis notas…" value="${esc(UI.buscarNota)}" aria-label="Buscar en mis notas"></div>`:""}
-    <div class="list">${ls.length?ls.map(n=>`<div class="row"><div><div class="who">${n.fija?"📌 ":""}${esc(n.titulo||"Sin título")}</div><div class="meta"><span>${esc(fx(n))}</span></div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(n.texto||"")}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editNota" data-id="${esc(n.id)}">Abrir</button><button class="btn-o btn-s" data-act="copiarNota" data-id="${esc(n.id)}">Copiar</button><button class="btn-o btn-s" data-act="fijarNota" data-id="${esc(n.id)}">${n.fija?"Quitar fijado":"Fijar"}</button></div></div>`).join(""):`<div class="empty">${d.notas.length?"No hay notas con esa búsqueda.":"Todavía no tienes notas. Toca <b>+ Nueva nota</b> para empezar."}</div>`}</div>
+    <div class="list">${ls.length?ls.map(n=>`<div class="row"><div><div class="who">${n.fija?"📌 ":""}${esc(n.titulo||"Sin título")}</div><div class="meta"><span>${esc(fx(n))}</span></div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(n.texto||"")}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editNota" data-id="${esc(n.id)}">Abrir</button><button class="btn-g btn-s" data-act="compartirNota" data-id="${esc(n.id)}">Compartir</button><button class="btn-o btn-s" data-act="fijarNota" data-id="${esc(n.id)}">${n.fija?"Quitar fijado":"Fijar"}</button></div></div>`).join(""):`<div class="empty">${d.notas.length?"No hay notas con esa búsqueda.":"Todavía no tienes notas. Toca <b>+ Nueva nota</b> para empezar."}</div>`}</div>
   </section>`;
 }
 function notaDlg(n){
@@ -767,6 +781,7 @@ function vGuia(){
       <li><b>Recuerda a quien no ha contestado.</b> Filtra por <b>Sin respuesta</b> y toca <b>Recordar</b>.</li>
       <li><b>Respuestas sin lista.</b> Si alguien respondió desde el enlace general, aparece en un recuadro aparte: agrégalo a tu lista o júntalo con quien ya tengas.</li>
       <li><b>Pendientes.</b> Anota lo que falta (salón, comida, pastel, música…), quién se encarga y para cuándo. Marca la casilla cuando esté listo.</li>
+      <li><b>Gastos.</b> Apunta lo que cuesta cada cosa y marca lo que ya pagaste: Chelito suma el total, lo pagado y lo que falta.</li>
     </ol></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Durante el evento</h3>
@@ -784,7 +799,8 @@ function vGuia(){
     </ol></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Notas</h3>
-    <p>En la pestaña <b>Notas</b> tienes tu bloc de notas: toca <b>+ Nueva nota</b>, ponle título y escribe. Con <b>Fijar</b> la dejas arriba, con <b>Copiar</b> la pasas a WhatsApp y con <b>Abrir</b> la cambias o la borras. Se guardan solas y las ves en todos tus celulares.</p></div></section>
+    <p><b>Compartir:</b> casi todo se puede mandar por WhatsApp u otra app con el botón dorado <b>Compartir</b>: notas, lo que falta por hacer, los gastos y la lista de confirmados.</p>
+    <p>En la pestaña <b>Notas</b> tienes tu bloc de notas: toca <b>+ Nueva nota</b>, ponle título y escribe. Con <b>Fijar</b> la dejas arriba, con <b>Compartir</b> la mandas a WhatsApp y con <b>Abrir</b> la cambias o la borras. Se guardan solas y las ves en todos tus celulares.</p></div></section>
 
   <section class="sec"><h3>Preguntas frecuentes</h3>
     <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo queda guardado. En otro celular solo escribes la clave.</p></details>
@@ -831,6 +847,12 @@ function pegarLista(){
       if(d.invitados.some(g=>norm(g.nombre)===norm(p[0])))return;d.invitados.push({id:uid(),nombre:p[0],tel,pases,grupo:"",nota:"",mesa:""});n++});
     cambio();toast(plural(n,"invitado agregado","invitados agregados"));
   },{ok:"Agregar a la lista"});
+}
+function gastoDlg(g){
+  const nuevo=!g,d=D();g=g||{};
+  formDlg(nuevo?"Nuevo gasto":"Editar gasto",[{k:"concepto",label:"¿En qué fue?",req:true,ph:"Ej. Salón, pastel, música"},{k:"monto",label:"¿Cuánto cuesta? (pesos)",type:"number",def:0},{k:"quien",label:"¿Quién lo paga? (opcional)"}],g,
+    o=>{if(nuevo)d.gastos.push(Object.assign({id:uid(),pagado:false},o));else Object.assign(g,o);cambio()},
+    nuevo?null:{borrar:()=>{d.gastos=d.gastos.filter(x=>x!==g);cambio()},borrarTxt:"¿Borrar este gasto?"});
 }
 function penDlg(p){
   const nuevo=!p;p=p||{};const d=D();
@@ -883,7 +905,16 @@ document.addEventListener("click",e=>{
     case"nuevoPen":penDlg();break;
     case"nuevaNota":notaDlg();break;
     case"editNota":notaDlg(d.notas.find(n=>n.id===id));break;
-    case"copiarNota":{const n=d.notas.find(x=>x.id===id);if(n)copy((n.titulo?n.titulo+"\n\n":"")+(n.texto||""),"Nota copiada");break}
+    case"compartirNota":{const n=d.notas.find(x=>x.id===id);if(n)compartir(n.titulo||"Nota",n.texto||"");break}
+    case"compartirPen":{const f=d.pendientes.filter(p=>!p.hecho);if(!f.length){toast("No hay pendientes por hacer");break}
+      compartir("Falta por hacer · "+EV.nombre,f.map(p=>"• "+p.texto+(p.quien?" ("+p.quien+")":"")+(p.fecha?" — para el "+fmtDay(p.fecha):"")).join("\n")+"\n\nListos: "+(d.pendientes.length-f.length)+" de "+d.pendientes.length);break}
+    case"compartirGastos":{if(!d.gastos.length){toast("Todavía no hay gastos");break}const tot=d.gastos.reduce((a,g)=>a+g.monto,0),pag=d.gastos.filter(g=>g.pagado).reduce((a,g)=>a+g.monto,0);
+      compartir("Gastos · "+EV.nombre,d.gastos.map(g=>(g.pagado?"✅ ":"⏳ ")+g.concepto+": "+peso(g.monto)+(g.quien?" ("+g.quien+")":"")).join("\n")+"\n\nTotal: "+peso(tot)+"\nPagado: "+peso(pag)+"\nFalta pagar: "+peso(tot-pag));break}
+    case"compartirConf":{const X=cruzar(),ok=d.invitados.map(g=>({g,s:estado(g,X)})).filter(x=>x.s.k==="ok");if(!ok.length){toast("Todavía no hay confirmados");break}
+      compartir("Confirmados · "+EV.nombre,ok.map(({g,s})=>"• "+g.nombre+" — "+plural(s.n,"persona","personas")+(s.r&&s.r.alergias?" (alergias: "+s.r.alergias+")":"")).join("\n")+"\n\nTotal: "+plural(ok.reduce((a,x)=>a+x.s.n,0),"persona","personas"));break}
+    case"nuevoGasto":gastoDlg();break;
+    case"editGasto":gastoDlg(d.gastos.find(g=>g.id===id));break;
+    case"toggleGasto":{const g=d.gastos.find(x=>x.id===id);if(g){g.pagado=t.checked;cambio()}break}
     case"fijarNota":{const n=d.notas.find(x=>x.id===id);if(n){n.fija=!n.fija;cambio()}break}
     case"editPen":penDlg(d.pendientes.find(p=>p.id===id));break;
     case"togglePen":{const p=d.pendientes.find(p=>p.id===id);p.hecho=t.checked;cambio();break}

@@ -259,7 +259,9 @@ const UI={filtro:"todos",buscar:"",buscarLleg:"",buscarNota:"",soloConf:true};
 const PLANT={
   invitar:"Hola {nombre} 🌹 Con mucho cariño te invitamos a celebrar {evento}. Abre tu invitación aquí y confírmanos tu asistencia, por favor:\n{enlace}",
   recordar:"Hola {nombre}, ¿ya pudiste ver la invitación para {evento}? Nos ayudas mucho si nos confirmas aquí:\n{enlace}\n¡Gracias!",
-  gracias:"Querido(a) {nombre}: gracias de todo corazón por acompañarnos en {evento}. Tu cariño hizo ese día inolvidable. Con amor, la familia."
+  gracias:"Querido(a) {nombre}: gracias de todo corazón por acompañarnos en {evento}. Tu cariño hizo ese día inolvidable. Con amor, la familia.",
+  confirmada:"Hola {nombre} 🌹 ¡Gracias por confirmar! Mamá Chelo y familia te esperan con mucho cariño.",
+  recordatorio:"Hola {nombre} 🌹 Mañana celebramos {evento}. Te esperamos el {fecha}, a las {hora}\n📍 {lugar}\n{mapa}\nMamá Chelo y familia te esperan con mucho cariño."
 };
 const SUGERIDOS=["Apartar el salón","Confirmar la misa en el templo","Comida o banquete","Pastel","Música (mariachi, grupo o bocinas)","Flores y decoración","Mesas, sillas y mantelería","Fotógrafo o quien tome fotos","Recuerdos para los invitados","Mandar las invitaciones por WhatsApp","Hacer el acomodo de mesas","Ropa y arreglo de la festejada"];
 
@@ -271,7 +273,9 @@ function D(){ // datos del evento actual
   return d;
 }
 const plantilla=k=>(D().plantillas[k]||PLANT[k]);
-function rellenar(t,g){return t.replaceAll("{nombre}",(g.nombre||"").split(/\s+y\s+|,/)[0].trim()||g.nombre).replaceAll("{evento}",EV.titulo||EV.nombre).replaceAll("{enlace}",linkFor(g))}
+function rellenar(t,g){return t.replaceAll("{nombre}",(g.nombre||"").split(/\s+y\s+|,/)[0].trim()||g.nombre).replaceAll("{evento}",EV.titulo||EV.nombre).replaceAll("{enlace}",linkFor(g)).replaceAll("{fecha}",EV.fecha?fmtDay(EV.fecha):"").replaceAll("{hora}",EV.hora||"").replaceAll("{lugar}",EV.lugar||"").replaceAll("{mapa}",mapaDe())}
+function mapaDe(){return EV.mapa||(EV.lugar?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(EV.lugar):"")}
+const mananaISO=()=>{const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function linkFor(g){const base=(EV.enlace||"").trim();if(!base)return"";const u=base+(base.includes("?")?"&":"?");
   const q=["e="+encodeURIComponent(EV.id)];if(g&&g.id)q.push("i="+g.id,"n="+encodeURIComponent(g.nombre),"p="+(g.pases||1));return u+q.join("&")}
 
@@ -463,11 +467,13 @@ function vEntrar(){
 /* ---------------- ANTES ---------------- */
 function vAntes(){
   const d=D(),X=cruzar(),inv=d.invitados;
+  const filas0=()=>inv.map(g=>({g,s:estado(g,X)})).filter(x=>x.s.k==="ok").sort((a,b)=>a.g.nombre.localeCompare(b.g.nombre,"es"));
   let conf=0,pers=0,no=0,wait=0;inv.forEach(g=>{const s=estado(g,X);if(s.k==="ok"){conf++;pers+=s.n}else if(s.k==="no")no++;else wait++});
   X.sueltas.forEach(r=>{if(r.asiste==="si")pers+=r.personas});
   const pases=inv.reduce((a,g)=>a+(+g.pases||1),0);
   const resp=inv.length?Math.round((inv.length-wait)/inv.length*100):0;
   const ale=[...X.por.values(),...X.sueltas].filter(r=>r.alergias&&r.asiste==="si");
+  const recs=filas0(),recMan=EV.fecha===mananaISO()&&recs.length>0;
   const pend=d.pendientes,hechos=pend.filter(p=>p.hecho).length,gTot=d.gastos.reduce((a,g)=>a+g.monto,0),gPag=d.gastos.filter(g=>g.pagado).reduce((a,g)=>a+g.monto,0);
   // lista de invitados filtrada
   const q=norm(UI.buscar);
@@ -475,7 +481,7 @@ function vAntes(){
     .sort((a,b)=>a.g.nombre.localeCompare(b.g.nombre,"es"));
   const chip=(k,t,n)=>`<button class="chip" data-filtro="${k}" aria-pressed="${UI.filtro===k}">${t} (${n})</button>`;
   return`<p class="phase">Antes del evento: sabe quién viene y que no se te pase nada.</p>
-  <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a><a href="#s-ale">Alergias y necesidades</a><a href="#s-pen">Pendientes</a><a href="#s-gas">Gastos</a></div>
+  <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a><a href="#s-ale">Alergias y necesidades</a><a href="#s-rec">Recordatorio</a><a href="#s-pen">Pendientes</a><a href="#s-gas">Gastos</a></div>
 
   <section class="sec" id="s-res"><div class="sechead"><div><h2>Resumen</h2><p>${esc(EV.fecha?fmtDay(EV.fecha):"")}${EV.lugar?" · "+esc(EV.lugar):""}</p></div></div>
     <div class="kpis">
@@ -497,9 +503,18 @@ function vAntes(){
     ${wait&&UI.filtro==="wait"?`<div class="note">Toca <b>Recordar</b> en cada invitado para mandarle un recordatorio por WhatsApp ya escrito, con su enlace.</div>`:""}
     <div class="list">${filas.length?filas.map(({g,s})=>{const r=s.r;return`<div class="row">
       <div><div class="who">${esc(g.nombre)}</div><div class="meta"><span class="badge b-${s.k}">${s.t}${s.k==="ok"?" · "+plural(s.n,"persona","personas"):""}</span><span>${plural(+g.pases||1,"pase","pases")}</span>${g.grupo?`<span>${esc(g.grupo)}</span>`:""}${g.tel?`<span>📱 ${esc(g.tel)}</span>`:""}${r&&r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}${g.nota?`<span>📝 ${esc(g.nota)}</span>`:""}</div></div>
-      <div class="acts">${g.tel&&EV.enlace?`<a class="btn btn-w btn-s" target="_blank" rel="noopener" href="${esc(waLink(g.tel,rellenar(plantilla(s.k==="wait"&&g.enviada?"recordar":"invitar"),g)))}" data-act="marcarEnviada" data-id="${g.id}"><svg width="18" height="18"><use href="#wa"/></svg>${s.k==="wait"&&g.enviada?"Recordar":s.k==="wait"?"Invitar":"WhatsApp"}</a>`:""}
+      <div class="acts">${s.k==="ok"?`<a class="btn btn-w btn-s" target="_blank" rel="noopener" href="${esc(waLink(g.tel||"",rellenar(plantilla("confirmada"),g)))}" data-act="marcarGracias" data-id="${g.id}"><svg width="18" height="18"><use href="#wa"/></svg>${g.graciasEnv?"Enviado ✓":"Agradecer"}</a>`:g.tel&&EV.enlace?`<a class="btn btn-w btn-s" target="_blank" rel="noopener" href="${esc(waLink(g.tel,rellenar(plantilla(s.k==="wait"&&g.enviada?"recordar":"invitar"),g)))}" data-act="marcarEnviada" data-id="${g.id}"><svg width="18" height="18"><use href="#wa"/></svg>${s.k==="wait"&&g.enviada?"Recordar":s.k==="wait"?"Invitar":"WhatsApp"}</a>`:""}
         <button class="btn-o btn-s" data-act="copiarLink" data-id="${g.id}">Copiar enlace</button><button class="btn-o btn-s" data-act="editInv" data-id="${g.id}">Editar</button></div>
       ${r&&r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`}).join(""):`<div class="empty">${inv.length?"Nadie coincide con tu búsqueda.":"Tu lista está vacía. Toca <b>+ Agregar invitado</b> o <b>Pegar una lista</b>."}</div>`}</div>
+  </section>
+
+  <section class="sec" id="s-rec"><div class="sechead"><div><h2>Recordatorio de un día antes</h2><p>Manda a cada confirmado la fecha, la hora y la ubicación.${recMan?" <b>¡Mañana es la fiesta!</b>":""}</p></div>
+    <div class="chips"><button class="btn-o btn-s" data-act="calAviso">Avisarme en mi calendario</button></div></div>
+    ${recMan?`<div class="note"><b>¡Mañana es el día!</b> Toca <b>Recordar</b> en cada invitado de abajo: se abre WhatsApp con el mensaje y la ubicación ya escritos.</div>`:""}
+    ${!EV.lugar?`<div class="note">Falta poner el <b>lugar</b> del evento para que el recordatorio lleve la ubicación. Hazlo en <b>Evento › Editar datos</b>.</div>`:""}
+    <p class="hint">${recs.filter(x=>x.g.recordado).length} de ${recs.length} recordatorios enviados</p>
+    <div class="list">${recs.length?recs.map(({g,s})=>`<div class="row"><div><div class="who">${esc(g.nombre)}</div><div class="meta"><span>${plural(s.n,"persona","personas")}</span>${g.tel?`<span>📱 ${esc(g.tel)}</span>`:`<span>Sin teléfono: elegirás el contacto en WhatsApp</span>`}</div></div><div class="acts"><a class="btn btn-w btn-s" target="_blank" rel="noopener" href="${esc(waLink(g.tel||"",rellenar(plantilla("recordatorio"),g)))}" data-act="marcarRecordado" data-id="${g.id}"><svg width="18" height="18"><use href="#wa"/></svg>${g.recordado?"Enviado ✓":"Recordar"}</a></div></div>`).join(""):`<div class="empty">Cuando alguien confirme, aparecerá aquí.</div>`}</div>
+    <p class="hint">WhatsApp no deja mandar mensajes solo, sin que alguien toque Enviar. Por eso Chelito te deja todo listo y tú solo tocas <b>Recordar</b> y <b>Enviar</b> en cada uno. «Avisarme en mi calendario» te manda una alarma a las 9 de la mañana del día anterior.</p>
   </section>
 
   <section class="sec" id="s-ale"><div class="sechead"><div><h2>Alergias y necesidades especiales</h2><p>Para avisar a la cocina y preparar lugares cómodos.</p></div></div>
@@ -759,7 +774,7 @@ function vEvento(){
     </div>${gen?`<div class="chips" style="margin-top:12px"><button class="btn-o btn-s" data-act="copiarGeneral">Copiar enlace general de la invitación</button></div>`:""}</div>
   </section>
   <section class="sec"><div class="sechead"><div><h2>Mensajes de WhatsApp</h2><p>Textos que se usan en los botones verdes. <code>{nombre}</code>, <code>{evento}</code> y <code>{enlace}</code> se cambian solos.</p></div></div>
-    <div class="list">${[["invitar","Invitación"],["recordar","Recordatorio"],["gracias","Agradecimiento"]].map(([k,t])=>`<div class="row"><div><div class="who">${t}</div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(plantilla(k))}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editPlantilla" data-k="${k}">Cambiar</button></div></div>`).join("")}</div>
+    <div class="list">${[["invitar","Invitación"],["recordar","Para pedir que confirme"],["confirmada","Gracias por confirmar"],["recordatorio","Recordatorio del día antes (con ubicación)"],["gracias","Agradecimiento después de la fiesta"]].map(([k,t])=>`<div class="row"><div><div class="who">${t}</div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(plantilla(k))}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editPlantilla" data-k="${k}">Cambiar</button></div></div>`).join("")}</div>
   </section>
   <section class="sec"><div class="sechead"><div><h2>Acceso</h2><p>${CON?"Cualquier celular con la clave de Chelito puede entrar y ver lo mismo. Compártela solo con quien te ayude.":"En modo de prueba no hace falta clave."}</p></div></div>
     ${CON&&ADMINS.length?`<div class="list">${ADMINS.map(a=>`<div class="row"><div><div class="who">${esc(a)}</div></div><div class="acts"><button class="btn-x btn-s" data-act="quitarAdmin" data-mail="${esc(a)}">Quitar acceso</button></div></div>`).join("")}</div>`:""}
@@ -790,6 +805,8 @@ function vGuia(){
       <li><b>Mira las respuestas.</b> Cada invitado muestra si <span class="badge b-ok">Confirmó</span>, <span class="badge b-no">No asistirá</span> o está <span class="badge b-wait">Sin respuesta</span>, cuántas personas vienen, sus alergias y su mensaje. Arriba ves el resumen.</li>
       <li><b>Recuerda a quien no ha contestado.</b> Filtra por <b>Sin respuesta</b> y toca <b>Recordar</b>.</li>
       <li><b>Respuestas sin lista.</b> Si alguien respondió desde el enlace general, aparece en un recuadro aparte: agrégalo a tu lista o júntalo con quien ya tengas.</li>
+      <li><b>Agradece la confirmación.</b> Cuando alguien confirma, su botón verde dice <b>Agradecer</b>: abre WhatsApp con «Mamá Chelo y familia te esperan con mucho cariño».</li>
+      <li><b>Un día antes.</b> En <b>Recordatorio de un día antes</b> toca <b>Recordar</b> en cada confirmado y se abre WhatsApp con la fecha, la hora y la ubicación. Toca <b>Avisarme en mi calendario</b> para que tu celular te recuerde mandarlos.</li>
       <li><b>Pendientes.</b> Anota lo que falta (salón, comida, pastel, música…), quién se encarga y para cuándo. Marca la casilla cuando esté listo.</li>
       <li><b>Gastos.</b> Apunta lo que cuesta cada cosa y marca lo que ya pagaste: Chelito suma el total, lo pagado y lo que falta.</li>
     </ol></div></section>
@@ -830,7 +847,7 @@ function nuevoEvento(primero){
     {k:"titulo",label:"Cómo se menciona en los mensajes",ph:"Ej. los 80 años de Mamá Chelo",hint:"Se usa en «Te invitamos a celebrar …»."},
     {k:"festejada",label:"Festejada(o)",ph:"Ej. Mamá Chelo"},
     {k:"fecha",label:"Fecha",type:"date"},{k:"hora",label:"Hora",ph:"Ej. 6:00 p. m."},
-    {k:"lugar",label:"Lugar",ph:"Ej. Salón Los Rosales, Pánuco"},
+    {k:"lugar",label:"Lugar",ph:"Ej. Salón Los Rosales, Pánuco"},{k:"mapa",label:"Enlace de Google Maps (opcional)",ph:"https://maps.app.goo.gl/…",type:"url",hint:"Si lo dejas vacío, Chelito arma uno con el lugar."},
     {k:"enlace",label:"Enlace de la invitación",ph:"https://…",type:"url"},
     {k:"id",label:"Código del evento",ph:"Ej. boda-ana",req:true,hint:"Corto, sin espacios. La invitación de este evento debe usar este mismo código."}
   ],{},o=>{
@@ -908,6 +925,10 @@ document.addEventListener("click",e=>{
     case"editInv":invDlg(G());break;
     case"pegarLista":pegarLista();break;
     case"copiarLink":{const g=G();if(!EV.enlace){toast("Primero pon el enlace de la invitación en Evento › Editar datos");break}copy(linkFor(g),"Enlace personal de "+g.nombre+" copiado");break}
+    case"marcarGracias":{const g=G();if(g&&!g.graciasEnv){g.graciasEnv=true;guardar();setTimeout(pintar,800)}break}
+    case"marcarRecordado":{const g=G();if(g&&!g.recordado){g.recordado=true;guardar();setTimeout(pintar,800)}break}
+    case"calAviso":{const f=EV.fecha;if(!f){toast("Primero pon la fecha del evento");break}const dd=new Date(f+"T09:00:00");dd.setDate(dd.getDate()-1);const z=n=>String(n).padStart(2,"0"),fm=x=>x.getFullYear()+z(x.getMonth()+1)+z(x.getDate())+"T"+z(x.getHours())+"0000",e2=new Date(dd.getTime()+36e5);
+      window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("Mandar el recordatorio de "+(EV.titulo||EV.nombre))+"&dates="+fm(dd)+"/"+fm(e2)+"&details="+encodeURIComponent("Abre Chelito y toca «Recordatorio de un día antes» para mandar el mensaje con la ubicación a cada invitado.\nhttps://mamachelito80.github.io/panel/"),"_blank","noopener");break}
     case"marcarEnviada":{const g=G();if(!g.enviada){g.enviada=true;guardar();setTimeout(pintar,800)}break}
     case"adoptar":{const r=resp();d.invitados.push({id:uid(),nombre:r.nombre,tel:r.tel||"",pases:Math.max(1,r.personas),grupo:"",nota:"",mesa:"",alias:[r.id]});cambio();toast("Agregado a tu lista");break}
     case"juntar":{const r=resp();const ops=d.invitados.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")).map(g=>[g.id,g.nombre]);if(!ops.length){toast("Tu lista está vacía");break}
@@ -946,8 +967,8 @@ document.addEventListener("click",e=>{
     case"gracias":{const k=t.dataset.key;if(t.checked)d.gracias[k]=true;else delete d.gracias[k];cambio();break}
     case"graciasEnv":{const k=t.dataset.key;if(!d.gracias[k]){d.gracias[k]=true;guardar();setTimeout(pintar,800)}break}
     case"copiarGracias":copy(rellenar(plantilla("gracias"),{nombre:t.dataset.nombre}),"Mensaje copiado");break;
-    case"editPlantilla":{const k=t.dataset.k;formDlg("Cambiar mensaje",[{k:"t",label:"Texto del mensaje",type:"textarea",rows:6,hint:"Puedes usar {nombre}, {evento} y {enlace}."}],{t:plantilla(k)},o=>{if(o.t&&o.t!==PLANT[k])d.plantillas[k]=o.t;else delete d.plantillas[k];cambio()});break}
-    case"editEvento":formDlg("Datos del evento",[{k:"nombre",label:"Nombre del evento",req:true},{k:"titulo",label:"Cómo se menciona en los mensajes"},{k:"festejada",label:"Festejada(o)"},{k:"fecha",label:"Fecha",type:"date"},{k:"hora",label:"Hora"},{k:"lugar",label:"Lugar"},{k:"enlace",label:"Enlace de la invitación",type:"url"},{k:"id",label:"Código del evento",ro:true,hint:"El código no se puede cambiar."}],EV,o=>{delete o.id;Object.assign(EV,o);cambio()});break;
+    case"editPlantilla":{const k=t.dataset.k;formDlg("Cambiar mensaje",[{k:"t",label:"Texto del mensaje",type:"textarea",rows:6,hint:"Puedes usar {nombre}, {evento}, {enlace}, {fecha}, {hora}, {lugar} y {mapa}."}],{t:plantilla(k)},o=>{if(o.t&&o.t!==PLANT[k])d.plantillas[k]=o.t;else delete d.plantillas[k];cambio()});break}
+    case"editEvento":formDlg("Datos del evento",[{k:"nombre",label:"Nombre del evento",req:true},{k:"titulo",label:"Cómo se menciona en los mensajes"},{k:"festejada",label:"Festejada(o)"},{k:"fecha",label:"Fecha",type:"date"},{k:"hora",label:"Hora"},{k:"lugar",label:"Lugar"},{k:"mapa",label:"Enlace de Google Maps (opcional)",type:"url"},{k:"enlace",label:"Enlace de la invitación",type:"url"},{k:"id",label:"Código del evento",ro:true,hint:"El código no se puede cambiar."}],EV,o=>{delete o.id;Object.assign(EV,o);cambio()});break;
     case"copiarGeneral":copy(linkFor(null),"Enlace general copiado");break;
     case"abrirEv":EV=S.eventos.find(e=>e.id===id);localStorage.setItem(LS.ev,id);TAB="antes";pintar();window.scrollTo(0,0);break;
     case"borrarEv":{const e2=S.eventos.find(e=>e.id===id);if(prompt("Esto borra la lista, pendientes y mesas de «"+e2.nombre+"» (las respuestas de los invitados siguen guardadas). Escribe BORRAR para confirmar:")!=="BORRAR")break;S.eventos=S.eventos.filter(e=>e!==e2);delete S.datos[id];if(EV===e2)EV=null;cambio();break}

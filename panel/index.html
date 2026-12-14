@@ -211,11 +211,12 @@ dialog .dacts .sp{flex:1}
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
+<script src="../firebase-config.js"></script>
 <script>
 "use strict";
 /* =====================================================================
    Panel organizador de eventos
-   - Conectado a Google: lee y guarda en la hoja de Google del organizador.
+   - Con Firebase: el organizador entra con Google y todo se guarda y sincroniza al momento.
    - Sin conexión: "modo de prueba" con datos de ejemplo guardados en este dispositivo.
    ===================================================================== */
 const $=id=>document.getElementById(id);
@@ -232,9 +233,9 @@ async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok||"
 
 /* ---------------- Datos ---------------- */
 const LS={con:"panelEventos.conexion",demo:"panelEventos.demo",ev:"panelEventos.evento",tab:"panelEventos.tab"};
-let CON=null;            // {url, clave} cuando hay conexión con Google
+let CON=null;            // usuario de Google con acceso (cuando Firebase está listo)
 let S={version:0,eventos:[],datos:{}};   // estado del panel
-let R={respuestas:[],mensajes:[],fotos:[],carpetaFotos:"",hojaUrl:""}; // lo que llega de la invitación
+let R={respuestas:[],mensajes:[],fotos:[]}; // lo que llega de la invitación (del evento abierto)
 let EV=null;             // evento actual
 let TAB="antes";
 const UI={filtro:"todos",buscar:"",buscarLleg:"",soloConf:true};
@@ -258,13 +259,9 @@ function rellenar(t,g){return t.replaceAll("{nombre}",(g.nombre||"").split(/\s+y
 function linkFor(g){const base=(EV.enlace||"").trim();if(!base)return"";const u=base+(base.includes("?")?"&":"?");
   const q=["e="+encodeURIComponent(EV.id)];if(g&&g.id)q.push("i="+g.id,"n="+encodeURIComponent(g.nombre),"p="+(g.pases||1));return u+q.join("&")}
 
-/* Columnas de las hojas (en el mismo orden que el código de Google) */
-const rsv=r=>({fila:r.fila,marca:r[0],fecha:r[0],evento:r[1],gid:r[2],nombre:r[3],asiste:r[4]==="No"?"no":"si",personas:parseInt(r[5],10)||0,alergias:r[6],tel:r[7],mensaje:r[8]});
-const msj=r=>({fila:r.fila,marca:r[0],fecha:r[0],evento:r[1],nombre:r[2],mensaje:r[3]});
-const fto=r=>({fila:r.fila,marca:r[0],fecha:r[0],evento:r[1],nombre:r[2],id:r[3],url:r[4],coment:r[5]});
-const respuestas=()=>R.respuestas.map(rsv).filter(x=>x.evento===EV.id);
-const mensajes=()=>R.mensajes.map(msj).filter(x=>x.evento===EV.id);
-const fotos=()=>R.fotos.map(fto).filter(x=>x.evento===EV.id);
+const respuestas=()=>R.respuestas;
+const mensajes=()=>R.mensajes;
+const fotos=()=>R.fotos;
 
 /* Relaciona cada invitado de la lista con su respuesta (por enlace personal o por nombre) */
 function cruzar(){
@@ -272,55 +269,86 @@ function cruzar(){
   const byId=new Map(inv.map(g=>[g.id,g]));
   res.slice().sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))).forEach(r=>{
     let g=r.gid&&byId.get(r.gid);
-    if(!g){const n=norm(r.nombre);g=inv.find(x=>norm(x.nombre)===n)||inv.find(x=>(x.alias||[]).includes(r.fila+"|"+r.nombre))}
+    if(!g){const n=norm(r.nombre);g=inv.find(x=>norm(x.nombre)===n)||inv.find(x=>(x.alias||[]).includes(r.id))}
     if(g){out.set(g.id,r);usado.add(r)}
   });
   return{por:out,sueltas:res.filter(r=>!usado.has(r))};
 }
 function estado(g,X){const r=X.por.get(g.id);if(!r)return{k:"wait",t:"Sin respuesta",n:0,r:null};return r.asiste==="si"?{k:"ok",t:"Confirmó",n:r.personas,r}:{k:"no",t:"No asistirá",n:0,r}}
 
-/* ---------------- Conexión con Google ---------------- */
-async function api(obj){
-  const r=await fetch(CON.url,{method:"POST",body:JSON.stringify(Object.assign({clave:CON.clave},obj))});
-  if(!r.ok)throw new Error("HTTP "+r.status);
-  return r.json();
-}
+/* ---------------- Firebase ---------------- */
+const FBV="13.5.0",GS="https://www.gstatic.com/firebasejs/"+FBV+"/";
+const CFG=(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.projectId)?window.FIREBASE_CONFIG:null;
+let FB=null,MODO=CFG?"cargando":"demo"; // demo | cargando | entrar | sinacceso | error | listo
+let subsG=[],subsEv=[],evSub=null,ADMINS=[],libreCola=[],pintarLuego=false;
 function setSync(t,err){const s=$("sync");s.textContent=t;s.classList.toggle("err",!!err)}
-
-async function cargar(silencio){
-  if(!CON){cargarDemo();return true}
-  if(!silencio)setSync("Cargando…");
+async function iniciarFirebase(){
   try{
-    const j=await api({accion:"datos"});
-    if(!j.ok){setSync(j.error==="clave"?"Clave incorrecta":j.error==="clave-sin-cambiar"?"Falta poner tu clave en el código":"Error: "+j.error,true);return false}
-    if(!pendiente){S=j.estado||S;S.eventos=S.eventos||[];S.datos=S.datos||{}}
-    R={respuestas:j.respuestas||[],mensajes:j.mensajes||[],fotos:j.fotos||[],carpetaFotos:j.carpetaFotos,hojaUrl:j.hojaUrl};
-    setSync("Actualizado "+new Date().toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"}));
-    return true;
-  }catch(e){setSync("Sin conexión",true);return false}
+    const [A,Au,F,St]=await Promise.all(["app","auth","firestore","storage"].map(n=>import(GS+"firebase-"+n+".js")));
+    const app=A.initializeApp(CFG);
+    FB={Au,F,St,auth:Au.getAuth(app),db:F.getFirestore(app),st:St.getStorage(app)};
+    if(window.FIREBASE_EMULATOR){Au.connectAuthEmulator(FB.auth,"http://127.0.0.1:9099",{disableWarnings:true});F.connectFirestoreEmulator(FB.db,"127.0.0.1",8080);St.connectStorageEmulator(FB.st,"127.0.0.1",9199)}
+    Au.onAuthStateChanged(FB.auth,u=>{CON=null;quitarSubs();FB.user=u;if(u){MODO="cargando";setSync("Cargando…");suscribirGeneral(u)}else{MODO="entrar";setSync("")}pintar()});
+  }catch(e){console.error(e);MODO="error";pintar()}
 }
-let pendiente=null,guardando=false;
+const dref=(...p)=>FB.F.doc(FB.db,...p);
+const cref=(...p)=>FB.F.collection(FB.db,...p);
+const leerJSON=d=>{try{return JSON.parse((d&&d.json)||"{}")}catch(e){return{}}};
+const fechaISO=x=>x&&x.toDate?x.toDate().toISOString():(x||"");
+function quitarSubs(){[...subsG,...subsEv].forEach(f=>f());subsG=[];subsEv=[];evSub=null}
+function errFB(e){console.error(e);if(e&&e.code==="permission-denied"){MODO="sinacceso";CON=null;quitarSubs();pintar()}else setSync("Sin conexión",true)}
+// Aplica cambios que llegan de la nube sin estorbar si estás escribiendo en un formulario
+function cuandoLibre(f){if(document.querySelector("dialog[open]"))libreCola.push(f);else f()}
+function pintarSiPuedo(){setSync("Al día ✓");const a=document.activeElement;
+  if(document.querySelector("dialog[open]")||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!["buscar","buscarLleg"].includes(a.id))){pintarLuego=true;return}pintar()}
+function suscribirGeneral(u){
+  subsG.push(FB.F.onSnapshot(dref("config","eventos"),s=>cuandoLibre(()=>{
+    CON=u;MODO="listo";
+    if(!s.exists()){if(!s.metadata.fromCache&&!S.eventos.length)primerUso();return}
+    if(!pendiente)S.eventos=s.data().eventos||[];
+    elegirEvento();pintarSiPuedo();
+  }),errFB));
+  subsG.push(FB.F.onSnapshot(cref("admins"),q=>{ADMINS=q.docs.map(d=>d.id).sort();if(TAB==="evento")pintarSiPuedo()},()=>{}));
+}
+function primerUso(){ // la primera vez: crea el evento de Mamá Chelo como punto de partida
+  S={eventos:[eventoInicial()],datos:{chelo80:{pendientes:SUGERIDOS.map(texto=>({id:uid(),texto,quien:"",fecha:"",hecho:false}))}}};
+  EV=S.eventos[0];elegirEvento();guardar();pintar();
+}
+const eventoInicial=()=>({id:"chelo80",nombre:"80 años de Mamá Chelo",titulo:"los 80 años de Mamá Chelo",festejada:"Mamá Chelo",fecha:"2027-01-02",hora:"6:00 p. m.",lugar:"Pánuco, Veracruz",enlace:"https://mamachelito80.github.io/"});
+function elegirEvento(){
+  EV=S.eventos.find(e=>e.id===(EV&&EV.id))||S.eventos.find(e=>e.id===localStorage.getItem(LS.ev))||S.eventos[0]||null;
+  if(!CON||!EV||evSub===EV.id)return;
+  subsEv.forEach(f=>f());subsEv=[];evSub=EV.id;const id=EV.id;R={respuestas:[],mensajes:[],fotos:[]};
+  subsEv.push(FB.F.onSnapshot(dref("panel",id),s=>cuandoLibre(()=>{if(pendiente||s.metadata.hasPendingWrites)return;
+    const old=S.datos[id]||{};S.datos[id]=s.exists()?leerJSON(s.data()):{};if(old.inv!==undefined)S.datos[id].inv=old.inv;pintarSiPuedo()}),errFB));
+  subsEv.push(FB.F.onSnapshot(dref("invitaciones",id),s=>cuandoLibre(()=>{if(pendiente||s.metadata.hasPendingWrites)return;
+    const d=S.datos[id]||(S.datos[id]={});if(s.exists())d.inv=leerJSON(s.data());else delete d.inv;if(TAB==="invitacion"||TAB==="despues")pintarSiPuedo()}),errFB));
+  subsEv.push(FB.F.onSnapshot(cref("eventos",id,"respuestas"),q=>{R.respuestas=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),gid:x.gid||"",nombre:x.nombre||"",asiste:x.asiste==="no"?"no":"si",personas:+x.personas||0,alergias:x.alergias||"",tel:x.telefono||"",mensaje:x.mensaje||""}});pintarSiPuedo()},errFB));
+  subsEv.push(FB.F.onSnapshot(cref("eventos",id,"mensajes"),q=>{R.mensajes=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",mensaje:x.mensaje||""}});pintarSiPuedo()},errFB));
+  subsEv.push(FB.F.onSnapshot(cref("eventos",id,"fotos"),q=>{R.fotos=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",url:x.url||"",ruta:x.ruta||""}}).sort((a,b)=>a.fecha.localeCompare(b.fecha));pintarSiPuedo()},errFB));
+}
+async function entrar(){
+  if(window.FIREBASE_EMULATOR&&window.TEST_EMAIL){const e=window.TEST_EMAIL;return FB.Au.signInWithCredential(FB.auth,FB.Au.GoogleAuthProvider.credential(JSON.stringify({sub:"t-"+e,email:e,email_verified:true}))).catch(x=>toast(x.code))} // solo pruebas locales
+  try{await FB.Au.signInWithPopup(FB.auth,new FB.Au.GoogleAuthProvider())}catch(e){if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")toast("No se pudo entrar: "+(e.code||e.message))}}
+let pendiente=null;
 function guardar(){ // se llama después de cada cambio
-  if(!CON){localStorage.setItem(LS.demo,JSON.stringify({S,R}));return}
+  if(!CON){if(MODO==="demo")localStorage.setItem(LS.demo+".v2",JSON.stringify({S,R}));return}
   clearTimeout(pendiente);setSync("Guardando…");
-  pendiente=setTimeout(enviar,700);
+  pendiente=setTimeout(enviar,600);
 }
 async function enviar(){
-  if(guardando){pendiente=setTimeout(enviar,500);return}
-  guardando=true;
+  pendiente=null;if(!EV)return;
+  const id=EV.id,d=Object.assign({},D()),inv=d.inv||{};delete d.inv;
   try{
-    const j=await api({accion:"guardar",estado:S,base:S.version||0});
-    if(j.ok){S.version=j.version;setSync("Guardado ✓");pendiente=null}
-    else if(j.error==="conflicto"){S=j.estado;pendiente=null;toast("Otra persona hizo cambios al mismo tiempo. Se cargó lo más reciente; revisa tu último cambio.");pintar();setSync("Actualizado")}
-    else{setSync("No se guardó: "+j.error,true);pendiente=setTimeout(enviar,8000)}
-  }catch(e){setSync("Sin conexión, reintentando…",true);pendiente=setTimeout(enviar,8000)}
-  guardando=false;
+    await Promise.all([FB.F.setDoc(dref("config","eventos"),{eventos:JSON.parse(JSON.stringify(S.eventos))}),FB.F.setDoc(dref("panel",id),{json:JSON.stringify(d)}),FB.F.setDoc(dref("invitaciones",id),{json:JSON.stringify(inv)})]);
+    if(!pendiente)setSync("Guardado ✓");
+  }catch(e){if(e.code==="permission-denied")errFB(e);else setSync("No se guardó, revisa tu internet",true)}
 }
 function cambio(){guardar();pintar()}
 
 /* ---------------- Modo de prueba ---------------- */
 function cargarDemo(){
-  const g=localStorage.getItem(LS.demo);
+  const g=localStorage.getItem(LS.demo+".v2");
   if(g){try{const o=JSON.parse(g);S=o.S;R=o.R;return}catch(e){}}
   const now=Date.now(),t=m=>new Date(now-m*3600e3).toISOString();
   const inv=[["Familia López Hernández","7821234567",4,"Amigos"],["Tía Rosa y Gerardo","7829876543",2,"Familia"],["Ana Sánchez (nieta)","7821112233",1,"Nietos"],["Familia Martínez","7824445566",5,"Vecinos"],["Padre Juan","",1,"Iglesia"],["Primos de San Luis","4441234567",6,"Familia"],["Comadre Lupita","7827778899",2,"Amigos"],["Familia Pérez Cruz","7825556677",3,"Familia"]]
@@ -330,17 +358,16 @@ function cargarDemo(){
   S={version:0,eventos:[{id:"chelo80",nombre:"80 años de Mamá Chelo",titulo:"los 80 años de Mamá Chelo",festejada:"Mamá Chelo",fecha:"2027-01-02",hora:"6:00 p. m.",lugar:"Pánuco, Veracruz",enlace:"https://mamachelito80.github.io/"}],
     datos:{chelo80:{invitados:inv,mesas,llegadas:{},gracias:{},ocultos:{},plantillas:{},
       pendientes:SUGERIDOS.slice(0,7).map((texto,i)=>({id:uid(),texto,quien:["Erik","Patricia","Leobardo","","Porfirio","",""][i],fecha:i<3?"2026-12-20":"",hecho:i<2}))}}};
-  const row=(a)=>Object.assign({},a);let f=2;
   R={respuestas:[
-      row({0:t(30),1:"chelo80",2:inv[0].id,3:"Familia López Hernández",4:"Sí",5:4,6:"Un niño alérgico al cacahuate",7:"7821234567",8:"¡Felicidades, Mamá Chelo! Gracias por tanto amor.",fila:f++}),
-      row({0:t(20),1:"chelo80",2:inv[1].id,3:"Tía Rosa y Gerardo",4:"Sí",5:2,6:"Gerardo usa silla de ruedas",7:"",8:"Que Dios te bendiga, hermana querida.",fila:f++}),
-      row({0:t(12),1:"chelo80",2:inv[3].id,3:"Familia Martínez",4:"No",5:0,6:"",7:"",8:"Te tendremos en nuestras oraciones.",fila:f++}),
-      row({0:t(5),1:"chelo80",2:"",3:"Ana Sánchez",4:"Sí",5:1,6:"Vegetariana",7:"",8:"Eres el corazón de nuestra familia, abuelita.",fila:f++}),
-      row({0:t(2),1:"chelo80",2:"",3:"Marco Antonio Ruiz",4:"Sí",5:2,6:"",7:"7820001122",8:"",fila:f++})],
-    mensajes:[row({0:t(8),1:"chelo80",2:"Tu nieto Diego",3:"Abuelita, gracias por tus tortillas, tus consejos y tus oraciones. Te quiero mucho.",fila:2}),
-      row({0:t(3),1:"chelo80",2:"Las comadres de la parroquia",3:"Que la Virgen te siga cuidando muchos años más, Chelito.",fila:3})],
-    fotos:[],carpetaFotos:"",hojaUrl:""};
-  localStorage.setItem(LS.demo,JSON.stringify({S,R}));
+      {id:"r1",fecha:t(30),gid:inv[0].id,nombre:"Familia López Hernández",asiste:"si",personas:4,alergias:"Un niño alérgico al cacahuate",tel:"7821234567",mensaje:"¡Felicidades, Mamá Chelo! Gracias por tanto amor."},
+      {id:"r2",fecha:t(20),gid:inv[1].id,nombre:"Tía Rosa y Gerardo",asiste:"si",personas:2,alergias:"Gerardo usa silla de ruedas",tel:"",mensaje:"Que Dios te bendiga, hermana querida."},
+      {id:"r3",fecha:t(12),gid:inv[3].id,nombre:"Familia Martínez",asiste:"no",personas:0,alergias:"",tel:"",mensaje:"Te tendremos en nuestras oraciones."},
+      {id:"r4",fecha:t(5),gid:"",nombre:"Ana Sánchez",asiste:"si",personas:1,alergias:"Vegetariana",tel:"",mensaje:"Eres el corazón de nuestra familia, abuelita."},
+      {id:"r5",fecha:t(2),gid:"",nombre:"Marco Antonio Ruiz",asiste:"si",personas:2,alergias:"",tel:"7820001122",mensaje:""}],
+    mensajes:[{id:"m1",fecha:t(8),nombre:"Tu nieto Diego",mensaje:"Abuelita, gracias por tus tortillas, tus consejos y tus oraciones. Te quiero mucho."},
+      {id:"m2",fecha:t(3),nombre:"Las comadres de la parroquia",mensaje:"Que la Virgen te siga cuidando muchos años más, Chelito."}],
+    fotos:[]};
+  localStorage.setItem(LS.demo+".v2",JSON.stringify({S,R}));
 }
 
 /* ---------------- Diálogo de formulario ---------------- */
@@ -369,16 +396,27 @@ function pintarEventos(){
 }
 function pintar(){
   EV=S.eventos.find(e=>e.id===(EV&&EV.id))||S.eventos.find(e=>e.id===localStorage.getItem(LS.ev))||S.eventos[0]||null;
+  if(CON&&EV&&evSub!==EV.id)elegirEvento();
   pintarEventos();
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===TAB));
   const m=$("main");
   const y=window.scrollY;
   let h="";
-  if(!CON)h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Para recibir las respuestas reales de tu invitación, conecta tu hoja de Google (te explicamos en la Guía).</p><button class="btn-p btn-s" data-act="conectar">Conectar Google</button><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
-  if(!EV&&TAB!=="guia")h+=`<div class="empty"><h2>Aún no tienes eventos</h2><p>Crea tu primer evento para empezar a organizar.</p><button class="btn-p" data-act="nuevoEvento">Crear evento</button></div>`;
+  if(MODO==="demo")h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Cuando Firebase esté configurado, entrarás con tu cuenta de Google y las respuestas reales llegarán aquí solas.</p><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
+  if(MODO!=="demo"&&MODO!=="listo"&&TAB!=="guia")h+=vEntrar();
+  else if(!EV&&TAB!=="guia")h+=`<div class="empty"><h2>Aún no tienes eventos</h2><p>Crea tu primer evento para empezar a organizar.</p><button class="btn-p" data-act="nuevoEvento">Crear evento</button></div>`;
   else h+=({antes:vAntes,durante:vDurante,despues:vDespues,invitacion:vInvitacion,evento:vEvento,guia:vGuia})[TAB]();
   m.innerHTML=h;
   window.scrollTo(0,y);
+}
+
+function vEntrar(){
+  const u=FB&&FB.user;
+  const card=(t,p,b)=>`<div class="card" style="text-align:center;padding:34px 20px;max-width:560px;margin:20px auto"><svg width="56" height="56" style="color:var(--gold)"><use href="#lrose"/></svg><h2 style="margin:8px 0">${t}</h2><p>${p}</p><div class="chips" style="justify-content:center">${b}</div></div>`;
+  if(MODO==="cargando")return card("Cargando…","Un momento, estamos trayendo tu evento.","");
+  if(MODO==="error")return card("No se pudo abrir","Revisa tu internet y vuelve a cargar la página.",`<button class="btn-p" onclick="location.reload()">Volver a cargar</button>`);
+  if(MODO==="sinacceso")return card("Esta cuenta no tiene acceso",`Entraste como <b>${esc(u&&u.email)}</b>. Pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.`,`<button class="btn-o" data-act="salir">Usar otra cuenta</button>`);
+  return card("Bienvenido a Chelito","Entra con tu cuenta de Google para ver y organizar tu evento.",`<button class="btn-p" data-act="entrar">Entrar con Google</button><button class="btn-o" data-go="guia">Ver la guía</button>`);
 }
 
 /* ---------------- ANTES ---------------- */
@@ -398,7 +436,7 @@ function vAntes(){
   return`<p class="phase">Antes del evento: sabe quién viene y que no se te pase nada.</p>
   <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a><a href="#s-ale">Alergias y necesidades</a><a href="#s-pen">Pendientes</a></div>
 
-  <section class="sec" id="s-res"><div class="sechead"><div><h2>Resumen</h2><p>${esc(EV.fecha?fmtDay(EV.fecha):"")}${EV.lugar?" · "+esc(EV.lugar):""}</p></div><button class="btn-o btn-s" data-act="recargar">↻ Actualizar respuestas</button></div>
+  <section class="sec" id="s-res"><div class="sechead"><div><h2>Resumen</h2><p>${esc(EV.fecha?fmtDay(EV.fecha):"")}${EV.lugar?" · "+esc(EV.lugar):""}</p></div></div>
     <div class="kpis">
       <div class="kpi ok"><b>${pers}</b><span>personas confirmadas</span></div>
       <div class="kpi"><b>${inv.length}</b><span>invitaciones en tu lista (${plural(pases,"lugar","lugares")})</span></div>
@@ -411,7 +449,7 @@ function vAntes(){
 
   <section class="sec" id="s-inv"><div class="sechead"><div><h2>Invitados</h2><p>Manda a cada quien su invitación personal: así su respuesta llega con su nombre.</p></div>
     <div class="chips"><button class="btn-p btn-s" data-act="nuevoInv">+ Agregar invitado</button><button class="btn-o btn-s" data-act="pegarLista">Pegar una lista</button></div></div>
-    ${X.sueltas.length?`<div class="card" style="margin-bottom:12px;border-color:#c9a45c"><h3>Respuestas de personas que no están en tu lista (${X.sueltas.length})</h3><p class="hint" style="margin-bottom:10px">Llegaron con el enlace general. Agrégalas a tu lista o júntalas con un invitado que ya tengas.</p><div class="list">${X.sueltas.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta">${r.asiste==="si"?`<span class="badge b-ok">Confirmó · ${plural(r.personas,"persona","personas")}</span>`:`<span class="badge b-no">No asistirá</span>`}<span>${fmtDate(r.fecha)}</span>${r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}</div></div><div class="acts"><button class="btn-p btn-s" data-act="adoptar" data-fila="${r.fila}">Agregar a la lista</button><button class="btn-o btn-s" data-act="juntar" data-fila="${r.fila}">Es de alguien de mi lista</button><button class="btn-x btn-s" data-act="borrarResp" data-fila="${r.fila}" aria-label="Borrar respuesta de ${esc(r.nombre)}">Borrar</button></div>${r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`).join("")}</div></div>`:""}
+    ${X.sueltas.length?`<div class="card" style="margin-bottom:12px;border-color:#c9a45c"><h3>Respuestas de personas que no están en tu lista (${X.sueltas.length})</h3><p class="hint" style="margin-bottom:10px">Llegaron con el enlace general. Agrégalas a tu lista o júntalas con un invitado que ya tengas.</p><div class="list">${X.sueltas.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta">${r.asiste==="si"?`<span class="badge b-ok">Confirmó · ${plural(r.personas,"persona","personas")}</span>`:`<span class="badge b-no">No asistirá</span>`}<span>${fmtDate(r.fecha)}</span>${r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}</div></div><div class="acts"><button class="btn-p btn-s" data-act="adoptar" data-id="${esc(r.id)}">Agregar a la lista</button><button class="btn-o btn-s" data-act="juntar" data-id="${esc(r.id)}">Es de alguien de mi lista</button><button class="btn-x btn-s" data-act="borrarResp" data-id="${esc(r.id)}" aria-label="Borrar respuesta de ${esc(r.nombre)}">Borrar</button></div>${r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`).join("")}</div></div>`:""}
     <div class="tools"><input type="search" id="buscar" placeholder="Buscar invitado…" value="${esc(UI.buscar)}" aria-label="Buscar invitado">
       <div class="chips">${chip("todos","Todos",inv.length)}${chip("ok","Confirmados",conf)}${chip("wait","Sin respuesta",wait)}${chip("no","No vienen",no)}</div></div>
     ${wait&&UI.filtro==="wait"?`<div class="note">Toca <b>Recordar</b> en cada invitado para mandarle un recordatorio por WhatsApp ya escrito, con su enlace.</div>`:""}
@@ -468,8 +506,8 @@ function personasDe(g,X){const s=estado(g,X);return s.k==="ok"?s.n:(+g.pases||1)
 /* ---------------- DESPUÉS ---------------- */
 function librMensajes(){
   const X=cruzar(),out=[];
-  [...X.por.values(),...X.sueltas].forEach(r=>{if(r.mensaje)out.push({key:"r"+r.fila,nombre:r.nombre,texto:r.mensaje,fecha:r.fecha,src:"Confirmación",hoja:"Respuestas",fila:r.fila,marca:r.marca})});
-  mensajes().forEach(m=>out.push({key:"m"+m.fila,nombre:m.nombre||"Anónimo",texto:m.mensaje,fecha:m.fecha,src:"Libro de mensajes",hoja:"Mensajes",fila:m.fila,marca:m.marca}));
+  [...X.por.values(),...X.sueltas].forEach(r=>{if(r.mensaje)out.push({key:"r"+r.id,nombre:r.nombre,texto:r.mensaje,fecha:r.fecha,src:"Confirmación",col:"respuestas",id:r.id})});
+  mensajes().forEach(m=>out.push({key:"m"+m.id,nombre:m.nombre||"Anónimo",texto:m.mensaje,fecha:m.fecha,src:"Libro de mensajes",col:"mensajes",id:m.id}));
   return out.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
 }
 function vDespues(){
@@ -488,11 +526,10 @@ function vDespues(){
   <section class="sec" id="s-lib"><div class="sechead"><div><h2>Libro de mensajes</h2><p>${plural(libro.length,"mensaje","mensajes")} para ${esc(EV.festejada||"la festejada")}. Los que ocultes no salen al imprimir.</p></div>
     ${libro.length?`<button class="btn-p btn-s" data-act="imprimirLibro">Imprimir o guardar en PDF (${visibles})</button>`:""}</div>
     <div class="book">${libro.length?libro.map(m=>`<div class="leaf${d.ocultos[m.key]?" off":""}"><p>${esc(m.texto)}</p><div class="by">${esc(m.nombre)}</div><div class="src">${esc(m.src)} · ${fmtDate(m.fecha)}</div>
-      <div class="chips" style="margin-top:8px"><button class="btn-o btn-s" data-act="ocultar" data-key="${esc(m.key)}">${d.ocultos[m.key]?"Mostrar en el libro":"Ocultar del libro"}</button>${m.hoja==="Mensajes"?`<button class="btn-x btn-s" data-act="borrarMsg" data-fila="${m.fila}">Borrar</button>`:""}</div></div>`).join(""):`<div class="empty">Aún no hay mensajes. Llegan solos cuando los invitados escriben en la invitación.</div>`}</div>
+      <div class="chips" style="margin-top:8px"><button class="btn-o btn-s" data-act="ocultar" data-key="${esc(m.key)}">${d.ocultos[m.key]?"Mostrar en el libro":"Ocultar del libro"}</button>${m.col==="mensajes"?`<button class="btn-x btn-s" data-act="borrarMsg" data-id="${esc(m.id)}">Borrar</button>`:""}</div></div>`).join(""):`<div class="empty">Aún no hay mensajes. Llegan solos cuando los invitados escriben en la invitación.</div>`}</div>
   </section>
-  <section class="sec" id="s-fot"><div class="sechead"><div><h2>Fotos de los invitados</h2><p>${plural(fs.length,"foto","fotos")}. Se guardan en tu Google Drive, en la carpeta «Fotos de invitados».</p></div>
-    ${R.carpetaFotos?`<a class="btn btn-o btn-s" href="${esc(R.carpetaFotos)}" target="_blank" rel="noopener">Abrir la carpeta para descargarlas</a>`:""}</div>
-    ${fs.length?`<p class="hint" style="margin:0 0 8px">Toca <b>Poner en Recuerdos</b> para que una foto aparezca en la galería de la invitación.</p><div class="photos">${fs.map(f=>{const src=driveImg(f.id),en=(invVal("photos")||[]).some(p=>p.src===src);return`<div class="pwrap"><a href="${esc(f.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="Foto de ${esc(f.nombre)}" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(f.id)}&sz=w400"><span>${esc(f.nombre)}</span></a><button class="${en?"btn-g":"btn-o"}" data-act="fotoRecuerdo" data-src="${esc(src)}" data-nombre="${esc(f.nombre)}">${en?"✓ En Recuerdos (quitar)":"Poner en Recuerdos"}</button></div>`}).join("")}</div>`:`<div class="empty">Aún no hay fotos. Los invitados pueden subirlas desde la invitación, en «Comparte tus fotos».</div>`}
+  <section class="sec" id="s-fot"><div class="sechead"><div><h2>Fotos de los invitados</h2><p>${plural(fs.length,"foto","fotos")}. Toca una foto para abrirla en grande y descargarla.</p></div></div>
+    ${fs.length?`<p class="hint" style="margin:0 0 8px">Toca <b>Poner en Recuerdos</b> para que una foto aparezca en la galería de la invitación.</p><div class="photos">${fs.map(f=>{const src=f.url,en=(invVal("photos")||[]).some(p=>p.src===src);return`<div class="pwrap"><a href="${esc(f.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="Foto de ${esc(f.nombre)}" src="${esc(f.url)}"><span>${esc(f.nombre)}</span></a><button class="${en?"btn-g":"btn-o"}" data-act="fotoRecuerdo" data-src="${esc(src)}" data-nombre="${esc(f.nombre)}">${en?"✓ En Recuerdos (quitar)":"Poner en Recuerdos"}</button></div>`}).join("")}</div>`:`<div class="empty">Aún no hay fotos. Los invitados pueden subirlas desde la invitación, en «Comparte tus fotos».</div>`}
   </section>
   <section class="sec" id="s-gra"><div class="sechead"><div><h2>Agradecimientos</h2><p>${agr} de ${gente.length} ya recibieron su agradecimiento.</p></div><button class="btn-o btn-s" data-act="editPlantilla" data-k="gracias">Cambiar el mensaje de gracias</button></div>
     ${gente.length?`<div class="bar" aria-hidden="true"><i style="width:${Math.round(agr/gente.length*100)}%"></i></div>`:""}
@@ -503,7 +540,6 @@ function vDespues(){
 
 /* ---------------- INVITACIÓN (editor) ---------------- */
 let TPL=null,TPLerr=false;
-const driveImg=id=>"https://drive.google.com/thumbnail?id="+id+"&sz=w1600";
 const SECC=[["dias","Días vividos (contador de días)"],["cuenta","Cuenta regresiva"],["versiculo","Versículo"],["historia","Su historia (línea de tiempo)"],["recuerdos","Recuerdos (galería de fotos)"],["familia","Familia"],["video","Video de la familia"],["programa","Programa (misa y recepción)"],["vestimenta","Código de vestimenta"],["libro","Libro de mensajes"],["fotos","Comparte tus fotos (los invitados suben fotos)"]];
 const TLAB={envFaltan:"Sobre: texto sobre la cuenta regresiva",envIntro:"Sobre: frase de arriba",envPara:"Sobre: nombre grande",envCarta:"Sobre: nombre en la tarjeta",portadaPre:"Portada: frase de arriba",portadaAnos:"Portada: «años de vida de»",portadaNota:"Portada: nota pequeña",diasTexto:"Días vividos: frase",diasFinal:"Días vividos: frase final",faltaTitulo:"Cuenta regresiva: título",faltaSub:"Cuenta regresiva: frase",versiculo:"Versículo: texto",versiculoCita:"Versículo: cita",versiculoNota:"Versículo: frase de abajo",historiaTitulo:"Historia: título",historiaSub:"Historia: frase",recuerdosTitulo:"Recuerdos: título",recuerdosSub:"Recuerdos: frase",familiaTitulo:"Familia: título",familiaSub:"Familia: frase",familiaTodos:"Familia: nietos, bisnietos y demás",familiaCielo:"Familia: recuerdo de quienes están en el cielo",videoTitulo:"Video: título",videoSub:"Video: frase",programaTitulo:"Programa: título",vestimentaTitulo:"Vestimenta: título",vestimentaSub:"Vestimenta: frase",libroTitulo:"Libro de mensajes: título",libroSub:"Libro de mensajes: frase",fotosTitulo:"Comparte tus fotos: título",fotosSub:"Comparte tus fotos: frase",confirmarTitulo:"Confirmación: título",firma:"Despedida: firma",firmaSub:"Despedida: debajo de la firma"};
 async function cargarPlantilla(){
@@ -523,15 +559,20 @@ function textoVal(k){const t=(D().inv||{}).textos||{};return typeof t[k]==="stri
 function setLista(k,arr){inv()[k]=arr;cambio()}
 const isoParts=s=>{const m=String(s||"").match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);return m?[m[1],m[2]]:["",""]};
 const fechaTexto=f=>{const d=new Date(f+"T12:00:00");if(isNaN(d))return"";const t=d.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).replace(",","");return t.charAt(0).toUpperCase()+t.slice(1)};
-function videoInfo(v){if(!v)return"Sin video (se muestra «Aquí irá el video de la familia»).";if(/youtu/.test(v))return"Video de YouTube: "+v;if(/^drive:/.test(v))return"Video subido a tu Google Drive.";return"Archivo: "+v}
-async function leerArchivo(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(f)})}
-async function aJpeg(f,max){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.85).split(",")[1])};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("img"))};im.src=u})}
+function videoInfo(v){if(!v)return"Sin video (se muestra «Aquí irá el video de la familia»).";if(/youtu/.test(v))return"Video de YouTube: "+v;if(/firebasestorage|127\.0\.0\.1/.test(v))return"Video subido a Chelito.";return"Archivo: "+v}
+async function aJpeg(f,max){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error("img")),"image/jpeg",.85)};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("img"))};im.src=u})}
+async function subirArchivo(blob,nombre,prog){
+  const ruta=`eventos/${EV.id}/invitacion/${Date.now()}-${String(nombre).toLowerCase().replace(/[^a-z0-9.]+/g,"-").slice(-50)}`;
+  const r=FB.St.ref(FB.st,ruta),t=FB.St.uploadBytesResumable(r,blob,{contentType:blob.type||"application/octet-stream"});
+  await new Promise((ok,no)=>t.on("state_changed",x=>prog&&prog(x.bytesTransferred/(x.totalBytes||1)),no,ok));
+  return FB.St.getDownloadURL(r);
+}
 function elegir(accept,multiple){return new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept=accept;i.multiple=!!multiple;i.onchange=()=>ok([...i.files]);i.click()})}
 async function subirFotos(multiple){
-  if(!CON){toast("Para subir fotos y videos primero conecta Google (Evento › Conexión).");return[]}
+  if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir fotos.":"Primero entra con tu cuenta de Google.");return[]}
   const fs=(await elegir("image/*",multiple)).filter(f=>/^image\//.test(f.type));const out=[];
   for(let i=0;i<fs.length;i++){setSync(`Subiendo foto ${i+1} de ${fs.length}…`);
-    try{const j=await api({accion:"subir",datos:await aJpeg(fs[i],1600),tipo:"image/jpeg",nombre:fs[i].name});if(j.ok)out.push(driveImg(j.id));else toast("No se pudo subir "+fs[i].name)}catch(e){toast("No se pudo subir "+fs[i].name)}}
+    try{out.push(await subirArchivo(await aJpeg(fs[i],1600),fs[i].name.replace(/\.\w+$/,"")+".jpg"))}catch(e){console.error(e);toast("No se pudo subir "+fs[i].name)}}
   setSync(out.length?plural(out.length,"foto subida","fotos subidas")+" ✓":"");return out;
 }
 function vInvitacion(){
@@ -541,8 +582,8 @@ function vInvitacion(){
   const ver=linkFor(null);
   const ch=k=>i[k]!==undefined?" changed":"";
   return`<p class="phase">Cambia lo que dice y lo que muestra tu invitación, sin tocar código.</p>
-  ${CON?`<div class="note">Los cambios se guardan solos y aparecen en la invitación la próxima vez que alguien la abra.${ver?` <a href="${esc(ver)}" target="_blank" rel="noopener"><b>Ver la invitación</b></a>`:""}</div>`
-    :`<div class="note">Estás en modo de prueba: puedes practicar, pero los cambios no llegan a la invitación real hasta que conectes Google.</div>`}
+  ${CON?`<div class="note">Los cambios se guardan solos y aparecen en la invitación la próxima vez que alguien la abra o la recargue.${ver?` <a href="${esc(ver)}" target="_blank" rel="noopener"><b>Ver la invitación</b></a>`:""}</div>`
+    :`<div class="note">Estás en modo de prueba: puedes practicar, pero los cambios no llegan a la invitación real.</div>`}
   <div class="jump"><a href="#i-dat">Datos principales</a><a href="#i-sec">Mostrar u ocultar</a><a href="#i-rec">Recuerdos</a><a href="#i-vid">Video</a><a href="#i-his">Historia</a><a href="#i-pro">Programa</a><a href="#i-fam">Familia</a><a href="#i-ves">Vestimenta</a><a href="#i-txt">Textos</a></div>
 
   <section class="sec" id="i-dat"><div class="sechead"><div><h2>Datos principales</h2><p>Nombre, fecha, hora, ciudad y fecha límite para confirmar.</p></div><button class="btn-p btn-s" data-act="invDatos">Editar datos</button></div>
@@ -556,7 +597,7 @@ function vInvitacion(){
 
   <section class="sec" id="i-sec"><div class="sechead"><div><h2>Mostrar u ocultar secciones</h2><p>Quita la palomita para esconder una sección de la invitación.</p></div></div>
     <div class="secs">${SECC.map(([k,t])=>`<label><input type="checkbox" class="check" data-act="secToggle" data-k="${k}" ${oc.includes(k)?"":"checked"}>${esc(t)}</label>`).join("")}</div>
-    ${!CON?`<p class="hint">«Comparte tus fotos» solo aparece cuando la invitación está conectada al panel.</p>`:""}
+    ${!CON?`<p class="hint">«Comparte tus fotos» solo aparece cuando la invitación está conectada a Firebase.</p>`:""}
   </section>
 
   <section class="sec" id="i-rec"><div class="sechead"><div><h2>Recuerdos (galería)</h2><p>${plural(photos.length,"foto","fotos")}. Usa las flechas para cambiar el orden.</p></div>
@@ -566,8 +607,8 @@ function vInvitacion(){
   </section>
 
   <section class="sec" id="i-vid"><div class="sechead"><div><h2>Video de la familia</h2><p>${esc(videoInfo(video))}</p></div>
-    <div class="chips"><button class="btn-p btn-s" data-act="vidSubir">Subir video (hasta 25 MB)</button><button class="btn-o btn-s" data-act="vidLink">Usar enlace de YouTube</button>${video?`<button class="btn-x btn-s" data-act="vidQuitar">Quitar video</button>`:""}</div></div>
-    <p class="hint">Para videos largos, súbelos a YouTube como «No listado» y pega aquí el enlace. Así se ven mejor en cualquier celular.</p>
+    <div class="chips"><button class="btn-p btn-s" data-act="vidSubir">Subir video</button><button class="btn-o btn-s" data-act="vidLink">Usar enlace de YouTube</button>${video?`<button class="btn-x btn-s" data-act="vidQuitar">Quitar video</button>`:""}</div></div>
+    <p class="hint">Un video corto (unos minutos) se puede subir directo. Para videos largos, mejor súbelos a YouTube como «No listado» y pega aquí el enlace: así cargan bien en cualquier celular.</p>
   </section>
 
   <section class="sec" id="i-his"><div class="sechead"><div><h2>Su historia</h2><p>Los momentos de la línea de tiempo. Puedes ponerle una foto a cada uno.</p></div>
@@ -613,9 +654,9 @@ async function accionInv(a,t){
     case"galMover":{const ph=invVal("photos"),d=+t.dataset.d;[ph[n],ph[n+d]]=[ph[n+d],ph[n]];setLista("photos",ph);break}
     case"galQuitar":if(confirm("¿Quitar esta foto de la galería?")){const ph=invVal("photos");ph.splice(n,1);setLista("photos",ph)}break;
     case"fotoRecuerdo":{const ph=invVal("photos")||[],src=t.dataset.src,k=ph.findIndex(p=>p.src===src);if(k>=0)ph.splice(k,1);else{const libre=ph.findIndex(p=>!p.src);if(libre>=0)ph[libre].src=src;else ph.push({src,cap:"Foto de "+t.dataset.nombre})}setLista("photos",ph);toast(k>=0?"Se quitó de Recuerdos":"Agregada a Recuerdos");break}
-    case"vidSubir":{if(!CON){toast("Para subir videos primero conecta Google.");break}const [f]=await elegir("video/*,audio/*");if(!f)break;
-      if(f.size>25*1024*1024){toast("El video pesa más de 25 MB. Súbelo a YouTube como «No listado» y usa «Usar enlace de YouTube».");break}
-      setSync("Subiendo video… no cierres esta pantalla");try{const j=await api({accion:"subir",datos:await leerArchivo(f),tipo:f.type||"video/mp4",nombre:f.name});if(!j.ok)throw 0;inv().video="drive:"+j.id;cambio();toast("Video subido. Google puede tardar unos minutos en prepararlo.")}catch(e){setSync("No se pudo subir el video",true)}break}
+    case"vidSubir":{if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir videos.":"Primero entra con tu cuenta de Google.");break}const [f]=await elegir("video/*,audio/*");if(!f)break;
+      if(f.size>500*1024*1024){toast("El video pesa más de 500 MB. Súbelo a YouTube como «No listado» y usa «Usar enlace de YouTube».");break}
+      try{const url=await subirArchivo(f,f.name,k=>setSync("Subiendo video "+Math.round(k*100)+"%… no cierres esta pantalla"));inv().video=url;cambio();toast("¡Video subido!")}catch(e){console.error(e);setSync("No se pudo subir el video",true)}break}
     case"vidLink":formDlg("Video de YouTube",[{k:"v",label:"Enlace del video",type:"url",ph:"https://youtu.be/…",req:true}],{},o=>{if(!/youtu/.test(o.v)){toast("Pega un enlace de YouTube");return}inv().video=o.v;cambio()});break;
     case"vidQuitar":if(confirm("¿Quitar el video?")){inv().video="";cambio()}break;
     case"hisNuevo":case"hisEdit":{const st=invVal("story")||[],nuevo=a==="hisNuevo",it=nuevo?["","","",""]:st[n];
@@ -648,11 +689,12 @@ function vEvento(){
   <section class="sec"><div class="sechead"><div><h2>Mensajes de WhatsApp</h2><p>Textos que se usan en los botones verdes. <code>{nombre}</code>, <code>{evento}</code> y <code>{enlace}</code> se cambian solos.</p></div></div>
     <div class="list">${[["invitar","Invitación"],["recordar","Recordatorio"],["gracias","Agradecimiento"]].map(([k,t])=>`<div class="row"><div><div class="who">${t}</div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(plantilla(k))}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editPlantilla" data-k="${k}">Cambiar</button></div></div>`).join("")}</div>
   </section>
-  <section class="sec"><div class="sechead"><div><h2>Conexión con Google</h2><p>${CON?"Conectado: las respuestas de la invitación llegan a tu hoja de Google.":"Sin conectar: estás en modo de prueba."}</p></div></div>
-    <div class="card"><div class="chips">${CON?`${R.hojaUrl?`<a class="btn btn-o btn-s" href="${esc(R.hojaUrl)}" target="_blank" rel="noopener">Abrir mi hoja de Google</a>`:""}<button class="btn-o btn-s" data-act="compartir">Dar acceso a otro organizador</button><button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button><button class="btn-x btn-s" data-act="desconectar">Cerrar sesión en este dispositivo</button>`
-      :`<button class="btn-p btn-s" data-act="conectar">Conectar Google</button><button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button><button class="btn-x btn-s" data-act="reiniciarDemo">Reiniciar datos de ejemplo</button>`}</div></div>
+  <section class="sec"><div class="sechead"><div><h2>Organizadores</h2><p>${CON?`Entraste como <b>${esc(CON.email)}</b>. Estas personas también pueden entrar a Chelito con su cuenta de Google:`:"En modo de prueba no hay organizadores."}</p></div>${CON?`<button class="btn-p btn-s" data-act="nuevoAdmin">+ Dar acceso a alguien</button>`:""}</div>
+    ${CON?`<div class="list">${ADMINS.length?ADMINS.map(a=>`<div class="row"><div><div class="who">${esc(a)}</div></div><div class="acts"><button class="btn-x btn-s" data-act="quitarAdmin" data-mail="${esc(a)}">Quitar acceso</button></div></div>`).join(""):`<div class="empty">Por ahora solo tú. Agrega a quien te ayude (por ejemplo, quien reciba en la entrada).</div>`}</div><p class="hint">Solo el organizador principal (el correo puesto en las reglas de Firebase) puede dar o quitar acceso.</p>`:""}
+    <div class="chips" style="margin-top:12px">${CON?`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button><button class="btn-x btn-s" data-act="salir">Cerrar sesión en este dispositivo</button>`
+      :`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button>${MODO==="demo"?`<button class="btn-x btn-s" data-act="reiniciarDemo">Reiniciar datos de ejemplo</button>`:""}`}</div>
   </section>
-  <section class="sec"><div class="sechead"><div><h2>Otros eventos</h2><p>Puedes organizar varios eventos (otro cumpleaños, una boda, un bautizo) con la misma hoja.</p></div><button class="btn-p btn-s" data-act="nuevoEvento">+ Crear otro evento</button></div>
+  <section class="sec"><div class="sechead"><div><h2>Otros eventos</h2><p>Puedes organizar varios eventos (otro cumpleaños, una boda, un bautizo) en el mismo Chelito.</p></div><button class="btn-p btn-s" data-act="nuevoEvento">+ Crear otro evento</button></div>
     <div class="list">${S.eventos.map(e=>`<div class="row"><div><div class="who">${esc(e.nombre)}</div><div class="meta"><span>${esc(e.fecha?fmtDay(e.fecha):"Sin fecha")}</span><span>${plural((S.datos[e.id]&&S.datos[e.id].invitados||[]).length,"invitado","invitados")}</span></div></div><div class="acts">${e.id===EV.id?`<span class="badge b-gold">Abierto</span>`:`<button class="btn-o btn-s" data-act="abrirEv" data-id="${esc(e.id)}">Abrir</button>`}<button class="btn-x btn-s" data-act="borrarEv" data-id="${esc(e.id)}">Borrar</button></div></div>`).join("")}</div>
   </section>`;
 }
@@ -662,27 +704,24 @@ function vGuia(){
   return`<div class="guide">
   <section class="sec"><h2>Guía de uso</h2><p class="phase" style="margin-top:6px">Chelito es tu ayudante para organizar la fiesta. Todo lo que tus invitados responden en la invitación llega solo aquí, y desde aquí también puedes cambiar la invitación. Ya no tienes que juntar mensajes de WhatsApp.</p>
   <div class="card"><h3 style="margin-top:0">Cómo funciona</h3>
-    <div class="flow"><div><b>1</b>El invitado abre su invitación</div><div><b>2</b>Confirma, deja un mensaje o sube fotos</div><div><b>3</b>Se guarda en tu hoja de Google</div><div><b>4</b>Tú lo ves aquí, ordenado por evento</div></div>
+    <div class="flow"><div><b>1</b>El invitado abre su invitación</div><div><b>2</b>Confirma, deja un mensaje o sube fotos</div><div><b>3</b>Se guarda en tu Firebase</div><div><b>4</b>Tú lo ves aquí, ordenado por evento</div></div>
     <p>Chelito tiene tres partes, una para cada momento: <b>Antes</b> (invitados, respuestas y pendientes), <b>Durante</b> (llegadas y mesas) y <b>Después</b> (libro de mensajes, fotos y agradecimientos). En <b>Invitación</b> cambias textos, fotos y video. Arriba puedes cambiar de evento.</p>
-    <p class="hint">Los invitados no ven este panel. Solo entra quien tenga tu clave.</p></div>
+    <p class="hint">Los invitados no ven este panel. Solo entran las cuentas de Google que tú autorices.</p></div>
   </section>
 
-  <section class="sec" id="g-conectar"><div class="card"><h3 style="margin-top:0">Primera vez: conectar tu hoja de Google (una sola vez, gratis, unos 10 minutos)</h3>
-    <p>Hazlo en una computadora, es más fácil. Necesitas una cuenta de Gmail.</p>
+  <section class="sec" id="g-conectar"><div class="card"><h3 style="margin-top:0">Primera vez: preparar Firebase (una sola vez, unos 15 minutos)</h3>
+    <p>Hazlo en una computadora, es más fácil. Después ya todo se maneja desde Chelito en tu celular y no tienes que volver a entrar a Firebase.</p>
     <ol>
-      <li>Abre <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> para crear una hoja nueva. Ponle de nombre, por ejemplo, <i>Respuestas de mis eventos</i>.</li>
-      <li>En el menú de la hoja entra a <b>Extensiones › Apps Script</b>. Se abre una pestaña con un poco de código.</li>
-      <li>Borra todo ese código y pega el del panel: <button class="btn-g btn-s" data-act="copiarCodigo">Copiar el código</button></li>
-      <li>En la primera línea cambia <code>CAMBIA-ESTA-CLAVE</code> por una clave tuya (por ejemplo <code>Rosas2027</code>). Déjala entre comillas.</li>
-      <li>Guarda con el ícono del disquete 💾. Arriba, junto al botón <b>▶ Ejecutar</b>, elige <b>prepararTodo</b> y toca <b>Ejecutar</b>.</li>
-      <li>Google te pedirá permiso: <b>Revisar permisos</b> › elige tu cuenta › si dice «Google no verificó esta app», toca <b>Configuración avanzada</b> › <b>Ir a … (no seguro)</b> › <b>Permitir</b>. Es normal: el código es tuyo y solo trabaja en tu hoja y en tu Drive.</li>
-      <li>Arriba a la derecha toca <b>Implementar › Nueva implementación</b>. En el engrane ⚙ elige <b>Aplicación web</b>. En «Ejecutar como» deja <b>Yo</b> y en «Quién tiene acceso» elige <b>Cualquier usuario</b>. Toca <b>Implementar</b>.</li>
-      <li>Copia la <b>URL de la aplicación web</b> (termina en <code>/exec</code>).</li>
-      <li>Aquí en el panel toca <button class="btn-p btn-s" data-act="conectar">Conectar Google</button>, pega esa URL y escribe tu clave.</li>
-      <li>Por último, la invitación necesita esa misma URL para mandar las respuestas. Envíala a Claude en el chat del proyecto y la conectamos (o pégala en <code>api</code> dentro de los datos <code>EV</code> de la invitación).</li>
+      <li>Entra a <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> con tu Gmail y toca <b>Crear un proyecto</b>. Ponle de nombre <i>chelito</i> y desactiva Google Analytics.</li>
+      <li>Abajo a la izquierda toca <b>Actualizar</b> y elige el plan <b>Blaze</b> con tu tarjeta. Firebase lo pide para guardar fotos y videos; para una fiesta el uso normalmente queda dentro de lo gratuito. Pon una <b>alerta de presupuesto</b> de 1 dólar para estar tranquilo.</li>
+      <li>En el menú <b>Compilación › Authentication</b> toca <b>Comenzar</b>, elige <b>Google</b>, actívalo, escoge tu correo y <b>Guardar</b>. Luego en <b>Configuración › Dominios autorizados</b> toca <b>Agregar dominio</b> y escribe <code>mamachelito80.github.io</code>.</li>
+      <li>Escribe aquí tu correo de Gmail (será el organizador principal):<br><input type="email" id="correoReglas" placeholder="tucorreo@gmail.com" style="max-width:340px;margin:6px 0"></li>
+      <li>En <b>Compilación › Firestore Database</b> toca <b>Crear base de datos</b>, deja la ubicación que aparece y elige <b>modo de producción</b>. En la pestaña <b>Reglas</b> borra todo, pega estas reglas y toca <b>Publicar</b>: <button class="btn-g btn-s" data-act="copiarReglas" data-f="reglas-firestore.txt">Copiar reglas de la base de datos</button></li>
+      <li>En <b>Compilación › Storage</b> toca <b>Comenzar</b> y elige <b>modo de producción</b>. En la pestaña <b>Reglas</b> borra todo, pega estas reglas y toca <b>Publicar</b>: <button class="btn-g btn-s" data-act="copiarReglas" data-f="reglas-storage.txt">Copiar reglas de fotos y videos</button><br><span class="hint">Si Firebase pregunta si permites que Storage consulte la base de datos, toca <b>Permitir</b>.</span></li>
+      <li>En el engrane ⚙ › <b>Configuración del proyecto</b>, abajo en «Tus apps», toca <b>&lt;/&gt;</b>, registra la app con el nombre <i>Chelito</i> y copia el bloque <code>firebaseConfig</code>.</li>
+      <li>Envía ese bloque a Claude en el chat del proyecto y lo ponemos en tu página (o pégalo en el archivo <code>firebase-config.js</code>). No es secreto: la seguridad la dan las reglas.</li>
+      <li>Abre Chelito en tu celular y toca <b>Entrar con Google</b>. ¡Listo!</li>
     </ol>
-    <details><summary>Ver el código antes de copiarlo</summary><pre id="codePre">Cargando…</pre></details>
-    <p class="hint">Si algún día cambias el código, usa <b>Implementar › Administrar implementaciones › ✎ › Versión: nueva</b> para que la URL siga siendo la misma.</p>
   </div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Antes del evento</h3>
@@ -699,13 +738,13 @@ function vGuia(){
     <ol>
       <li><b>Llegadas.</b> Quien reciba en la entrada abre el panel en su celular, busca el nombre y toca <b>✓ Llegó</b>. Con <b>−</b> y <b>+</b> ajusta cuántas personas llegaron de verdad. Si llega alguien que no estaba en la lista, usa <b>+ Llegó alguien que no estaba en la lista</b>.</li>
       <li><b>Mesas.</b> Crea las mesas con cuántos lugares tienen y asigna a cada invitado. Verás cuántos lugares quedan. Toca <b>Imprimir acomodo</b> para tener la lista en papel.</li>
-      <li>Puedes darle acceso a la persona de la entrada desde <b>Evento › Dar acceso a otro organizador</b>.</li>
+      <li>Dale acceso a la persona de la entrada desde <b>Evento › Organizadores › + Dar acceso a alguien</b>, con su correo de Gmail. Ella entra a Chelito con su propia cuenta.</li>
     </ol></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Después del evento</h3>
     <ol>
       <li><b>Libro de mensajes.</b> Junta todos los mensajes de cariño (los de la confirmación y los del libro de la invitación). Oculta los que no quieras incluir y toca <b>Imprimir o guardar en PDF</b> para regalárselo a la festejada.</li>
-      <li><b>Fotos.</b> Las fotos que suben los invitados se ven aquí y se guardan en tu Google Drive. Abre la carpeta para descargarlas todas.</li>
+      <li><b>Fotos.</b> Las fotos que suben los invitados se ven aquí. Toca una para abrirla en grande y descargarla, o ponla en Recuerdos.</li>
       <li><b>Agradecimientos.</b> Aparecen quienes asistieron, confirmaron o mandaron mensaje. Toca <b>Agradecer</b> para mandarles un mensaje por WhatsApp y marca la casilla cuando ya lo hiciste.</li>
     </ol></div></section>
 
@@ -714,24 +753,24 @@ function vGuia(){
       <li>Entra a la pestaña <b>Invitación</b>. Todo lo que cambies ahí se guarda solo y aparece en la invitación la próxima vez que alguien la abra.</li>
       <li><b>Datos principales:</b> nombre, años, fecha, hora, ciudad y fecha límite para confirmar.</li>
       <li><b>Mostrar u ocultar:</b> quita la palomita de cualquier sección que no quieras (por ejemplo el versículo o el video).</li>
-      <li><b>Recuerdos:</b> toca <b>+ Subir fotos</b> o <b>Poner foto</b> en un espacio pendiente. Ordénalas con las flechas y escribe su pie de foto. Las fotos quedan guardadas en tu Google Drive, en la carpeta «Archivos de la invitación».</li>
+      <li><b>Recuerdos:</b> toca <b>+ Subir fotos</b> o <b>Poner foto</b> en un espacio pendiente. Ordénalas con las flechas y escribe su pie de foto. Las fotos quedan guardadas en tu Firebase.</li>
       <li><b>Fotos de los invitados:</b> en <b>Después › Fotos</b> toca <b>Poner en Recuerdos</b> para que una foto que subió un invitado aparezca en la galería de la invitación.</li>
-      <li><b>Video:</b> sube un video corto (hasta 25 MB) o pega un enlace de YouTube. Para videos largos, súbelo a YouTube como «No listado».</li>
+      <li><b>Video:</b> sube un video corto directo, o pega un enlace de YouTube. Para videos largos, súbelo a YouTube como «No listado».</li>
       <li><b>Historia, Programa, Familia y Vestimenta:</b> agrega, cambia o borra cada elemento. A cada momento de la historia le puedes poner su foto.</li>
       <li><b>Textos:</b> cambia cualquier frase. Si la dejas vacía, desaparece. El botón <b>Original</b> regresa el texto de antes.</li>
     </ol>
-    <p class="hint">En modo de prueba puedes practicar, pero los cambios solo llegan a la invitación real cuando conectas Google.</p></div></section>
+    <p class="hint">En modo de prueba puedes practicar, pero los cambios solo llegan a la invitación real cuando Firebase está listo.</p></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Varios eventos</h3>
-    <p>Arriba, en la lista de eventos, elige <b>+ Crear otro evento</b>. Cada evento tiene un <b>código</b> (por ejemplo <code>chelo80</code>). La invitación de ese evento manda sus respuestas con ese código, y así nada se mezcla. Puedes usar la misma hoja de Google para todos.</p></div></section>
+    <p>Arriba, en la lista de eventos, elige <b>+ Crear otro evento</b>. Cada evento tiene un <b>código</b> (por ejemplo <code>chelo80</code>). La invitación de ese evento manda sus respuestas con ese código, y así nada se mezcla. Todos usan el mismo Firebase.</p></div></section>
 
   <section class="sec"><h3>Preguntas frecuentes</h3>
-    <details><summary>¿Se pierde algo si cierro el panel o cambio de celular?</summary><p>No. Todo se guarda en tu hoja de Google y en tu Drive. En otro celular solo vuelves a conectar con la URL y tu clave (o con el enlace de acceso).</p></details>
+    <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo se guarda en tu Firebase. En otro celular solo entras con tu cuenta de Google.</p></details>
     <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
-    <details><summary>¿Puedo ver las respuestas directo en Google?</summary><p>Sí. Abre tu hoja: tiene las pestañas <i>Respuestas</i>, <i>Mensajes</i> y <i>Fotos</i>. Mejor no borres columnas.</p></details>
-    <details><summary>¿Cuánto cuesta?</summary><p>Nada. Usa tu cuenta gratuita de Google.</p></details>
-    <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo. También puedes registrar su respuesta tú mismo editando al invitado.</p></details>
-    <details><summary>Dice «Clave incorrecta» o «Falta poner tu clave en el código»</summary><p>Revisa que la clave del panel sea igual a la de la primera línea del código, y que hayas cambiado <code>CAMBIA-ESTA-CLAVE</code>. Si cambiaste el código, crea una versión nueva de la implementación (ver arriba).</p></details>
+    <details><summary>¿Las respuestas llegan al momento?</summary><p>Sí. Si tienes Chelito abierto, verás cada respuesta, mensaje o foto en cuanto el invitado la mande, sin recargar.</p></details>
+    <details><summary>¿Cuánto cuesta?</summary><p>Firebase pide tarjeta (plan Blaze) para guardar fotos y videos, pero lo que usa una fiesta normalmente cabe en lo gratuito. Con la alerta de presupuesto te avisan si algo se pasa.</p></details>
+    <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo.</p></details>
+    <details><summary>Dice «Esta cuenta no tiene acceso»</summary><p>Revisa que en las reglas de Firebase esté tu correo (vuelve a copiarlas desde el paso 4 y publícalas), o pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.</p></details>
   </section></div>`;
 }
 
@@ -752,23 +791,6 @@ function nuevoEvento(primero){
     S.eventos.push(o);S.datos[o.id]={};EV=o;localStorage.setItem(LS.ev,o.id);TAB="antes";cambio();
   },{ok:"Crear evento"});
 }
-function conectarDlg(){
-  formDlg("Conectar con tu hoja de Google",[
-    {k:"url",label:"URL de la aplicación web",ph:"https://script.google.com/macros/s/…/exec",req:true,hint:"Es la dirección que copiaste al implementar (paso 8 de la Guía)."},
-    {k:"clave",label:"Tu clave",req:true,hint:"La que escribiste en la primera línea del código."}
-  ],CON||{},async o=>{
-    if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(o.url)){toast("La URL debe empezar con https://script.google.com/");return}
-    const antes=CON;CON={url:o.url,clave:o.clave};setSync("Probando conexión…");
-    const ok=await cargar();
-    if(!ok){CON=antes;toast("No se pudo conectar. Revisa la URL y la clave.");return}
-    localStorage.setItem(LS.con,JSON.stringify(CON));
-    if(!S.eventos.length){ // primera vez: trae el evento de ejemplo como punto de partida
-      S={version:S.version||0,eventos:[{id:"chelo80",nombre:"80 años de Mamá Chelo",titulo:"los 80 años de Mamá Chelo",festejada:"Mamá Chelo",fecha:"2027-01-02",hora:"6:00 p. m.",lugar:"Pánuco, Veracruz",enlace:"https://mamachelito80.github.io/"}],datos:{chelo80:{pendientes:SUGERIDOS.map(texto=>({id:uid(),texto,quien:"",fecha:"",hecho:false}))}}};
-      guardar();
-    }
-    EV=null;toast("¡Conectado! Las respuestas llegarán aquí.");TAB="antes";pintar();
-  },{ok:"Conectar"});
-}
 function invDlg(g){
   const nuevo=!g;g=g||{};const d=D();
   formDlg(nuevo?"Agregar invitado":"Editar invitado",[
@@ -778,7 +800,7 @@ function invDlg(g){
     {k:"grupo",label:"Grupo (opcional)",ph:"Ej. Familia, Amigos, Iglesia"},
     {k:"nota",label:"Nota (opcional)",type:"textarea",rows:2}
   ],g,o=>{o.pases=Math.max(1,o.pases||1);if(nuevo){d.invitados.push(Object.assign({id:uid(),mesa:""},o))}else Object.assign(g,o);cambio();toast(nuevo?"Invitado agregado":"Cambios guardados")},
-  nuevo?null:{borrar:()=>{d.invitados=d.invitados.filter(x=>x!==g);delete d.llegadas[g.id];cambio()},borrarTxt:"¿Borrar a "+g.nombre+" de la lista? Su respuesta seguirá en la hoja de Google."});
+  nuevo?null:{borrar:()=>{d.invitados=d.invitados.filter(x=>x!==g);delete d.llegadas[g.id];cambio()},borrarTxt:"¿Borrar a "+g.nombre+" de la lista? Su respuesta seguirá guardada."});
 }
 function pegarLista(){
   formDlg("Pegar una lista de invitados",[{k:"t",label:"Un invitado por renglón: Nombre, teléfono, pases",type:"textarea",rows:9,ph:"Familia López, 7821234567, 4\nTía Rosa, 7829876543, 2\nPadre Juan",req:true}],{},o=>{
@@ -800,11 +822,10 @@ function mesaDlg(m){
     o=>{o.lugares=Math.max(1,o.lugares||1);if(nuevo)d.mesas.push(Object.assign({id:uid()},o));else Object.assign(m,o);cambio()},
     nuevo?null:{borrar:()=>{d.mesas=d.mesas.filter(x=>x!==m);d.invitados.forEach(g=>{if(g.mesa===m.id)g.mesa=""});cambio()},borrarTxt:"¿Borrar esta mesa? Sus invitados quedarán sin mesa."});
 }
-async function borrarDeHoja(hoja,fila,marca){
-  if(!confirm("¿Borrar esto para siempre de tu hoja de Google?"))return;
-  if(!CON){const k=hoja==="Respuestas"?"respuestas":"mensajes";R[k]=R[k].filter(x=>x.fila!==fila);guardar();pintar();return}
-  setSync("Borrando…");
-  try{const j=await api({accion:"borrar",hoja,fila,marca});if(!j.ok)toast(j.error==="cambio"?"La hoja cambió. Actualiza e intenta de nuevo.":"No se pudo borrar");await cargar(true);pintar()}catch(e){toast("Sin conexión")}
+async function borrarDoc(col,id){
+  if(!confirm("¿Borrar esto para siempre?"))return;
+  if(!CON){R[col]=R[col].filter(x=>x.id!==id);guardar();pintar();return}
+  try{await FB.F.deleteDoc(dref("eventos",EV.id,col,id));toast("Borrado")}catch(e){toast(e.code==="permission-denied"?"No tienes permiso para borrar":"No se pudo borrar")}
 }
 function imprimir(html){$("print").innerHTML=html;setTimeout(()=>window.print(),50)}
 function csv(){
@@ -816,26 +837,27 @@ function csv(){
 
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-act],[data-go],[data-tab],[data-filtro]");if(!t)return;
-  if(t.dataset.tab){TAB=t.dataset.tab;localStorage.setItem(LS.tab,TAB);pintar();window.scrollTo(0,0);if(TAB==="guia")cargarCodigo();if(TAB==="invitacion")cargarPlantilla();return}
-  if(t.dataset.go){TAB=t.dataset.go;pintar();window.scrollTo(0,0);if(TAB==="guia")cargarCodigo();return}
+  if(t.dataset.tab){TAB=t.dataset.tab;localStorage.setItem(LS.tab,TAB);pintar();window.scrollTo(0,0);if(TAB==="invitacion")cargarPlantilla();return}
+  if(t.dataset.go){TAB=t.dataset.go;pintar();window.scrollTo(0,0);return}
   if(t.dataset.filtro){UI.filtro=t.dataset.filtro;pintar();return}
   const a=t.dataset.act,id=t.dataset.id,d=D();
   const G=()=>d.invitados.find(g=>g.id===id);
-  const fila=+t.dataset.fila;const resp=()=>respuestas().find(r=>r.fila===fila);
+  const resp=()=>respuestas().find(r=>r.id===id);
   if(/^(inv|sec|gal|vid|his|pro|fam|ves|col|txt|fotoRecuerdo)/.test(a)&&!(a==="secToggle"&&e.type!=="click")){if(a!=="colVal"&&a!=="colNom")accionInv(a,t);return}
   switch(a){
-    case"conectar":conectarDlg();break;
-    case"recargar":cargar().then(pintar);break;
+    case"conectar":if(CFG&&FB)entrar();else{TAB="guia";pintar();location.hash="g-conectar"}break;
+    case"copiarReglas":{const c=($("correoReglas").value||"").trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)){toast("Primero escribe tu correo de Gmail");$("correoReglas").focus();break}
+      fetch(t.dataset.f).then(r=>r.text()).then(x=>copy(x.replaceAll("TU-CORREO@gmail.com",c),"Reglas copiadas. Pégalas en Firebase y toca Publicar.")).catch(()=>toast("No se pudieron cargar las reglas"));break}
     case"nuevoEvento":nuevoEvento(!S.eventos.length);break;
     case"nuevoInv":invDlg();break;
     case"editInv":invDlg(G());break;
     case"pegarLista":pegarLista();break;
     case"copiarLink":{const g=G();if(!EV.enlace){toast("Primero pon el enlace de la invitación en Evento › Editar datos");break}copy(linkFor(g),"Enlace personal de "+g.nombre+" copiado");break}
     case"marcarEnviada":{const g=G();if(!g.enviada){g.enviada=true;guardar();setTimeout(pintar,800)}break}
-    case"adoptar":{const r=resp();d.invitados.push({id:uid(),nombre:r.nombre,tel:r.tel||"",pases:Math.max(1,r.personas),grupo:"",nota:"",mesa:"",alias:[r.fila+"|"+r.nombre]});cambio();toast("Agregado a tu lista");break}
+    case"adoptar":{const r=resp();d.invitados.push({id:uid(),nombre:r.nombre,tel:r.tel||"",pases:Math.max(1,r.personas),grupo:"",nota:"",mesa:"",alias:[r.id]});cambio();toast("Agregado a tu lista");break}
     case"juntar":{const r=resp();const ops=d.invitados.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")).map(g=>[g.id,g.nombre]);if(!ops.length){toast("Tu lista está vacía");break}
-      formDlg("¿De quién es esta respuesta?",[{k:"g",label:"«"+r.nombre+"» es…",type:"select",opts:ops}],{},o=>{const g=d.invitados.find(x=>x.id===o.g);g.alias=(g.alias||[]).concat(r.fila+"|"+r.nombre);if(!g.tel&&r.tel)g.tel=r.tel;cambio();toast("Respuesta asignada a "+g.nombre)},{ok:"Juntar"});break}
-    case"borrarResp":{const r=resp();borrarDeHoja("Respuestas",r.fila,r.marca);break}
+      formDlg("¿De quién es esta respuesta?",[{k:"g",label:"«"+r.nombre+"» es…",type:"select",opts:ops}],{},o=>{const g=d.invitados.find(x=>x.id===o.g);g.alias=(g.alias||[]).concat(r.id);if(!g.tel&&r.tel)g.tel=r.tel;cambio();toast("Respuesta asignada a "+g.nombre)},{ok:"Juntar"});break}
+    case"borrarResp":borrarDoc("respuestas",id);break;
     case"nuevoPen":penDlg();break;
     case"editPen":penDlg(d.pendientes.find(p=>p.id===id));break;
     case"togglePen":{const p=d.pendientes.find(p=>p.id===id);p.hecho=t.checked;cambio();break}
@@ -851,7 +873,7 @@ document.addEventListener("click",e=>{
     case"quitarMesa":G().mesa="";cambio();break;
     case"imprimirMesas":{const X=cruzar();imprimir(`<h1>${esc(EV.nombre)}</h1><p class="s">Acomodo de mesas</p>`+d.mesas.map(m=>`<div class="mesa"><h2>${esc(m.nombre)}</h2><table><tr><th>Invitado</th><th>Personas</th></tr>${d.invitados.filter(g=>g.mesa===m.id).map(g=>`<tr><td>${esc(g.nombre)}</td><td>${personasDe(g,X)}</td></tr>`).join("")}</table></div>`).join(""));break}
     case"ocultar":{const k=t.dataset.key;if(d.ocultos[k])delete d.ocultos[k];else d.ocultos[k]=true;cambio();break}
-    case"borrarMsg":{const m=mensajes().find(x=>x.fila===fila);borrarDeHoja("Mensajes",m.fila,m.marca);break}
+    case"borrarMsg":borrarDoc("mensajes",id);break;
     case"imprimirLibro":imprimir(`<h1>Para ${esc(EV.festejada||EV.nombre)}</h1><p class="s">Mensajes de cariño · ${esc(EV.nombre)}</p>`+librMensajes().filter(m=>!d.ocultos[m.key]).map(m=>`<div class="pm"><p>${esc(m.texto)}</p><b>${esc(m.nombre)}</b></div>`).join(""));break;
     case"gracias":{const k=t.dataset.key;if(t.checked)d.gracias[k]=true;else delete d.gracias[k];cambio();break}
     case"graciasEnv":{const k=t.dataset.key;if(!d.gracias[k]){d.gracias[k]=true;guardar();setTimeout(pintar,800)}break}
@@ -860,12 +882,14 @@ document.addEventListener("click",e=>{
     case"editEvento":formDlg("Datos del evento",[{k:"nombre",label:"Nombre del evento",req:true},{k:"titulo",label:"Cómo se menciona en los mensajes"},{k:"festejada",label:"Festejada(o)"},{k:"fecha",label:"Fecha",type:"date"},{k:"hora",label:"Hora"},{k:"lugar",label:"Lugar"},{k:"enlace",label:"Enlace de la invitación",type:"url"},{k:"id",label:"Código del evento",ro:true,hint:"El código no se puede cambiar."}],EV,o=>{delete o.id;Object.assign(EV,o);cambio()});break;
     case"copiarGeneral":copy(linkFor(null),"Enlace general copiado");break;
     case"abrirEv":EV=S.eventos.find(e=>e.id===id);localStorage.setItem(LS.ev,id);TAB="antes";pintar();window.scrollTo(0,0);break;
-    case"borrarEv":{const e2=S.eventos.find(e=>e.id===id);if(prompt("Esto borra la lista, pendientes y mesas de «"+e2.nombre+"» (las respuestas siguen en tu hoja de Google). Escribe BORRAR para confirmar:")!=="BORRAR")break;S.eventos=S.eventos.filter(e=>e!==e2);delete S.datos[id];if(EV===e2)EV=null;cambio();break}
-    case"compartir":{const u=location.origin+location.pathname+"#u="+encodeURIComponent(CON.url)+"&k="+encodeURIComponent(CON.clave);copy(u,"Enlace de acceso copiado. Mándalo solo a quien te ayude a organizar.");break}
-    case"desconectar":if(confirm("¿Cerrar sesión en este dispositivo? Tus datos siguen en Google.")){localStorage.removeItem(LS.con);CON=null;S={version:0,eventos:[],datos:{}};EV=null;cargarDemo();pintar()}break;
+    case"borrarEv":{const e2=S.eventos.find(e=>e.id===id);if(prompt("Esto borra la lista, pendientes y mesas de «"+e2.nombre+"» (las respuestas de los invitados siguen guardadas). Escribe BORRAR para confirmar:")!=="BORRAR")break;S.eventos=S.eventos.filter(e=>e!==e2);delete S.datos[id];if(EV===e2)EV=null;cambio();break}
+    case"entrar":entrar();break;
+    case"salir":if(confirm("¿Cerrar sesión en este dispositivo? Tus datos siguen guardados.")){FB.Au.signOut(FB.auth);S={eventos:[],datos:{}};R={respuestas:[],mensajes:[],fotos:[]};EV=null}break;
+    case"nuevoAdmin":formDlg("Dar acceso a otro organizador",[{k:"m",label:"Correo de Gmail de la persona",type:"email",req:true,hint:"Entrará a Chelito con ese correo."}],{},async o=>{const m=o.m.toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){toast("Escribe un correo válido");return}
+      try{await FB.F.setDoc(dref("admins",m),{desde:FB.F.serverTimestamp()});toast("Listo: "+m+" ya puede entrar")}catch(e){toast(e.code==="permission-denied"?"Solo el organizador principal puede dar acceso":"No se pudo guardar")}},{ok:"Dar acceso"});break;
+    case"quitarAdmin":{const m=t.dataset.mail;if(confirm("¿Quitar el acceso de "+m+"?"))FB.F.deleteDoc(dref("admins",m)).then(()=>toast("Acceso quitado")).catch(e=>toast(e.code==="permission-denied"?"Solo el organizador principal puede quitar acceso":"No se pudo quitar"));break}
     case"reiniciarDemo":if(confirm("¿Volver a los datos de ejemplo?")){localStorage.removeItem(LS.demo);cargarDemo();EV=null;pintar()}break;
     case"exportar":csv();break;
-    case"copiarCodigo":obtenerCodigo().then(c=>c?copy(c,"Código copiado. Pégalo en Apps Script."):toast("No se pudo cargar el código"));break;
   }
 });
 document.addEventListener("change",e=>{const t=e.target;
@@ -876,25 +900,15 @@ document.addEventListener("change",e=>{const t=e.target;
 document.addEventListener("input",e=>{const t=e.target;
   if(t.id==="buscar"||t.id==="buscarLleg"){UI[t.id]=t.value;const pos=t.selectionStart;pintar();const n=$(t.id);n.focus();n.setSelectionRange(pos,pos)}
 });
-let CODIGO=null;
-async function obtenerCodigo(){if(CODIGO)return CODIGO;try{const r=await fetch("codigo-google.gs");if(r.ok)CODIGO=await r.text()}catch(e){}return CODIGO}
-async function cargarCodigo(){const c=await obtenerCodigo();const p=$("codePre");if(p)p.textContent=c||"No se pudo cargar. Abre codigo-google.gs junto a este panel."}
+$("dlg").addEventListener("close",()=>{const c=libreCola;libreCola=[];c.forEach(f=>f());if(pintarLuego||c.length){pintarLuego=false;pintar()}});
+document.addEventListener("focusout",()=>setTimeout(()=>{if(pintarLuego&&!document.querySelector("dialog[open]")&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){pintarLuego=false;pintar()}},50));
 
 /* ---------------- Inicio ---------------- */
-(async()=>{
-  // Enlace de acceso compartido: #u=URL&k=CLAVE
-  if(location.hash.includes("u=")){const p=new URLSearchParams(location.hash.slice(1));if(p.get("u")&&p.get("k")){localStorage.setItem(LS.con,JSON.stringify({url:p.get("u"),clave:p.get("k")}));}history.replaceState(null,"",location.pathname)}
-  try{CON=JSON.parse(localStorage.getItem(LS.con)||"null")}catch(e){CON=null}
-  TAB=localStorage.getItem(LS.tab)||(CON?"antes":"guia");
-  if(location.hash==="#guia")TAB="guia";
-  pintar();
-  cargarPlantilla();
-  await cargar();
-  pintar();
-  if(TAB==="guia")cargarCodigo();
-  // Revisa respuestas nuevas cada minuto mientras el panel está abierto
-  setInterval(async()=>{if(CON&&!document.hidden&&!pendiente&&!document.querySelector("dialog[open]")){await cargar(true);if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))pintar()}},60000);
-})();
+TAB=localStorage.getItem(LS.tab)||"guia";
+if(location.hash==="#guia")TAB="guia";
+if(MODO==="demo")cargarDemo();else iniciarFirebase();
+pintar();
+cargarPlantilla();
 </script>
 </body>
 </html>

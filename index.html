@@ -518,6 +518,7 @@ footer b{display:block;font:400 44px/1.2 "Great Vibes",cursive;color:var(--gold2
 </section>
 </main>
 
+<script src="firebase-config.js"></script>
 <script>
 {
 // ====== DATOS: lo marcado "ejemplo" se cambiará por lo real ======
@@ -539,7 +540,6 @@ const EV={
     {src:"",cap:"Su niñez"},{src:"",cap:"Su juventud"},{src:"",cap:"Mamá"},{src:"",cap:"Con sus hijos"},{src:"",cap:"Con sus nietos"},{src:"",cap:"Hoy"}],
   video:"", // ejemplo: archivo de video o audio de la familia (mp4, webm o mp3)
   whats:"", // número del anfitrión con lada, ej. 5217821234567
-  api:"", // dirección del panel (Google Apps Script, termina en /exec). Vacío = confirmaciones por WhatsApp
   evento:"chelo80", // código del evento en el panel
   edad:80,
   story:[ // ejemplo: se reemplazará con fotos reales
@@ -560,10 +560,20 @@ const QS=new URLSearchParams(location.search);
 const EVID=(QS.get("e")||EV.evento).replace(/[^\w-]/g,"").slice(0,40)||EV.evento;
 const BASE=JSON.parse(JSON.stringify(EV));
 const DEF={};document.querySelectorAll("[data-t]").forEach(el=>DEF[el.dataset.t]=el.innerHTML);
-const okSrc=s=>typeof s==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(s)||/^[\w\-./]+$/.test(s));
+// Conexión con Chelito (Firebase). Sin configuración, la invitación confirma por WhatsApp.
+const FBC=(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.projectId)?window.FIREBASE_CONFIG:null,EMU=!!window.FIREBASE_EMULATOR;
+EV.api=!!FBC;
+const FSU=FBC&&(EMU?"http://127.0.0.1:8080":"https://firestore.googleapis.com")+"/v1/projects/"+FBC.projectId+"/databases/(default)/documents";
+const STU=FBC&&(EMU?"http://127.0.0.1:9199":"https://firebasestorage.googleapis.com")+"/v0/b/"+FBC.storageBucket+"/o";
+const fsKey=()=>"?key="+encodeURIComponent(FBC.apiKey||"");
+function fsWrite(path,obj,method){const fields={fecha:{timestampValue:new Date().toISOString()}};
+  Object.keys(obj).forEach(k=>fields[k]=typeof obj[k]==="number"?{integerValue:String(obj[k])}:{stringValue:String(obj[k]==null?"":obj[k])});
+  return fetch(FSU+"/"+path+fsKey(),{method,headers:{"Content-Type":"application/json"},body:JSON.stringify({fields})}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
+const slug=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"sin-nombre";
+const okSrc=s=>typeof s==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(s)||/^[\w\-./]+$/.test(s)||(EMU&&/^http:\/\/127\.0\.0\.1:\d+\/[^\s"'<>]+$/.test(s)));
 const fmtT=s=>esc(s).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
 function merge(c){
-  Object.keys(BASE).forEach(k=>EV[k]=JSON.parse(JSON.stringify(BASE[k])));EV.textos={};EV.ocultar=[];
+  Object.keys(BASE).forEach(k=>EV[k]=JSON.parse(JSON.stringify(BASE[k])));EV.textos={};EV.ocultar=[];EV.api=!!FBC;
   if(!c)return;const d=c.datos||{};
   ["nick","name","short","start","end","dateText","city","rsvpBy","whats","dressTitle","dressNote"].forEach(k=>{if(typeof d[k]==="string"&&d[k].trim())EV[k]=d[k]});
   if(+d.edad>0)EV.edad=+d.edad;
@@ -614,7 +624,8 @@ const gc=d=>{const t=new Date(d);return isNaN(t)?"":t.toISOString().replace(/[-:
 const CK="inv-config-"+EVID;
 try{merge(JSON.parse(localStorage.getItem(CK)||"null"))}catch(e){merge(null)}
 aplicar();
-if(EV.api||BASE.api){fetch(BASE.api+"?accion=invitacion&evento="+encodeURIComponent(EVID)).then(r=>r.json()).then(j=>{if(!j||!j.ok)return;
+if(FBC){fetch(FSU+"/invitaciones/"+encodeURIComponent(EVID)+fsKey()).then(r=>r.status===404?{}:r.ok?r.json():Promise.reject(r.status)).then(j=>{
+  let inv=null;try{inv=j.fields&&j.fields.json?JSON.parse(j.fields.json.stringValue):null}catch(e){}j={inv};
   const t=JSON.stringify(j.inv||null);if(t===localStorage.getItem(CK))return;try{localStorage.setItem(CK,t)}catch(e){}merge(j.inv);aplicar();
   if(typeof tick==="function")tick()}).catch(()=>{})}
 // Adorno dorado bajo cada título
@@ -652,20 +663,27 @@ seal.focus();
 const bMsg=$("bMsg");
 document.querySelectorAll(".ideas button").forEach(b=>b.addEventListener("click",()=>{bMsg.value=(bMsg.value?bMsg.value.trim()+" ":"")+b.dataset.t;bMsg.focus()}));
 const bLink=()=>{const n=$("bName").value.trim(),m=bMsg.value.trim();return "https://wa.me/"+(EV.whats||"")+"?text="+encodeURIComponent(`Mensaje para ${EV.nick} en sus ${EV.edad} años:\n\n${m}${n?"\n\nCon cariño, "+n:""}`)};
-const post=o=>fetch(EV.api,{method:"POST",body:JSON.stringify(Object.assign({evento:EVID},o))}).then(r=>r.json());
+
 $("bSend").addEventListener("click",async e=>{if(!bMsg.value.trim()){e.preventDefault();$("bErr").style.display="block";bMsg.focus();return}$("bErr").style.display="none";$("bSend").href=bLink();
   if(!EV.api)return;
   e.preventDefault();const b=$("bSend");if(b.dataset.busy)return;b.dataset.busy="1";b.textContent="Enviando…";
-  try{const j=await post({accion:"mensaje",nombre:$("bName").value.trim(),mensaje:bMsg.value.trim()});if(!j.ok)throw 0;
+  try{await fsWrite("eventos/"+EVID+"/mensajes",{nombre:$("bName").value.trim().slice(0,120),mensaje:bMsg.value.trim().slice(0,2000)},"POST");
     $("bOk").innerHTML=`<h3 style="font-size:26px;margin-bottom:6px;color:var(--head)">¡Gracias por tu mensaje!</h3><p style="margin:0">Le llegó a la familia y se lo daremos a ${esc(EV.nick)} con mucho cariño.</p>`;$("bOk").classList.add("on");bMsg.value=""}
   catch(err){$("bOk").innerHTML=`<p style="margin:0 0 12px">No se pudo enviar. Revisa tu internet o mándalo por WhatsApp:</p><a class="btn btn-p" href="${esc(bLink())}" target="_blank" rel="noopener">Enviar por WhatsApp</a>`;$("bOk").classList.add("on")}
   delete b.dataset.busy;b.textContent="Enviar mi mensaje"});
 // Fotos de los invitados
-const toJpeg=(file,max)=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.82).split(",")[1])};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u});
+const toJpeg=(file,max)=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),"image/jpeg",.82)};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u});
+async function subirFoto(blob,nombre){
+  const ruta=`eventos/${EVID}/invitados/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+  const r=await fetch(STU+"?uploadType=media&name="+encodeURIComponent(ruta),{method:"POST",headers:{"Content-Type":"image/jpeg"},body:blob});
+  if(!r.ok)throw new Error("HTTP "+r.status);const m=await r.json();
+  const url=STU+"/"+encodeURIComponent(ruta)+"?alt=media"+(m.downloadTokens?"&token="+m.downloadTokens.split(",")[0]:"");
+  await fsWrite("eventos/"+EVID+"/fotos",{nombre,ruta,url},"POST");
+}
 $("pFiles").addEventListener("change",()=>{const fs=[...$("pFiles").files].slice(0,10);$("pPrev").innerHTML=fs.map(f=>`<img alt="" src="${URL.createObjectURL(f)}">`).join("");$("pOk").classList.remove("on")});
 $("pSend").addEventListener("click",async()=>{const fs=[...$("pFiles").files].filter(f=>/^image\//.test(f.type)).slice(0,10),b=$("pSend"),er=$("pErr");
   if(!fs.length){er.textContent="Elige al menos una foto.";er.style.display="block";return}er.style.display="none";b.disabled=true;let ok=0;
-  for(let i=0;i<fs.length;i++){b.textContent=`Subiendo ${i+1} de ${fs.length}…`;try{const j=await post({accion:"foto",nombre:$("pName").value.trim(),datos:await toJpeg(fs[i],1600),tipo:"image/jpeg"});if(j.ok)ok++}catch(e){}}
+  for(let i=0;i<fs.length;i++){b.textContent=`Subiendo ${i+1} de ${fs.length}…`;try{await subirFoto(await toJpeg(fs[i],1600),$("pName").value.trim().slice(0,120)||"Invitado");ok++}catch(e){}}
   b.disabled=false;b.textContent="Subir más fotos";$("pFiles").value="";$("pPrev").innerHTML="";
   $("pOk").innerHTML=ok?`<h3 style="font-size:26px;margin-bottom:6px;color:var(--head)">¡Gracias!</h3><p style="margin:0">Recibimos ${ok} foto${ok>1?"s":""}.${ok<fs.length?" Algunas no se pudieron subir; intenta de nuevo.":""}</p>`:`<p style="margin:0">No se pudieron subir. Revisa tu internet e intenta de nuevo.</p>`;$("pOk").classList.add("on")});
 ["input","change"].forEach(ev=>{bMsg.addEventListener(ev,()=>{$("bSend").href=bLink()});$("bName").addEventListener(ev,()=>{$("bSend").href=bLink()})});
@@ -789,7 +807,7 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();
   const att=$("aY").checked?"si":"no",msg=$("ms").value.trim(),ale=$("al").value.trim(),tel=$("tl").value.trim();
   const btn=$("sendBtn");btn.disabled=true;btn.textContent="Enviando…";
   let saved=false,toPanel=false;
-  if(EV.api){try{const j=await post({accion:"rsvp",gid:GID,nombre:name,asiste:att,personas:att==="si"?n:0,alergias:ale,telefono:tel,mensaje:msg});toPanel=saved=!!j.ok}catch(err){}}
+  if(FBC){try{await fsWrite("eventos/"+EVID+"/respuestas/"+(GID||"n-"+slug(name)),{gid:GID,nombre:name.slice(0,120),asiste:att,personas:att==="si"?n:0,alergias:ale.slice(0,300),telefono:tel.slice(0,30),mensaje:msg.slice(0,2000)},"PATCH");toPanel=saved=true}catch(err){}}
   if(!toPanel&&db&&uid){try{await db.doc("rsvp/"+uid).set({name,att,guests:att==="si"?n:0,msg,ale,at:new Date().toISOString()});saved=true}catch(err){}}
   const txt=att==="si"?`Hola, soy ${name}. Confirmo mi asistencia a los ${EV.edad} años de ${EV.nick}. Asistiremos ${n} persona${n>1?"s":""}.${ale?" Alergias o necesidades: "+ale+".":""}${msg?" Mensaje: "+msg:""}`:`Hola, soy ${name}. Lamentablemente no podré asistir a los ${EV.edad} años de ${EV.nick}.${msg?" Mensaje: "+msg:""}`;
   const wa="https://wa.me/"+(EV.whats||"")+"?text="+encodeURIComponent(txt);

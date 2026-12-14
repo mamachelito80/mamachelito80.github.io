@@ -1,0 +1,22 @@
+rules_version = '2';
+// Reglas de seguridad de Chelito (Storage: fotos y videos). Cambia TU-CORREO@gmail.com por tu correo.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function organizador() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && (request.auth.token.email == 'TU-CORREO@gmail.com'
+            || firestore.exists(/databases/(default)/documents/admins/$(request.auth.token.email)));
+    }
+    // Fotos que suben los invitados (solo imágenes de hasta 15 MB)
+    match /eventos/{evento}/invitados/{archivo} {
+      allow read: if true;
+      allow create: if request.resource.size < 15 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow delete: if organizador();
+    }
+    // Fotos y videos que el organizador pone en la invitación (hasta 500 MB)
+    match /eventos/{evento}/invitacion/{archivo} {
+      allow read: if true;
+      allow write: if organizador() && (request.resource == null || request.resource.size < 500 * 1024 * 1024);
+    }
+  }
+}

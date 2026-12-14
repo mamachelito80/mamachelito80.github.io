@@ -2,9 +2,14 @@ rules_version = '2';
 // Reglas de seguridad de Chelito (Firestore). Cambia TU-CORREO@gmail.com por tu correo.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Entrada con la clave de Chelito (cuenta fija con contraseña) o con el Gmail del dueño.
+    function clave() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email == 'organizador@chelito.app';
+    }
     function dueno() {
-      return request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email == 'TU-CORREO@gmail.com';
+      return clave() || (request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email == 'TU-CORREO@gmail.com');
     }
     function organizador() {
       return dueno() || (request.auth != null && request.auth.token.email_verified == true

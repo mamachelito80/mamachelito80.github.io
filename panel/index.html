@@ -335,6 +335,16 @@ function elegirEvento(){
   subsEv.push(FB.F.onSnapshot(cref("eventos",id,"mensajes"),q=>{R.mensajes=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",mensaje:x.mensaje||""}});pintarSiPuedo()},errFB));
   subsEv.push(FB.F.onSnapshot(cref("eventos",id,"fotos"),q=>{R.fotos=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",url:x.url||"",ruta:x.ruta||""}}).sort((a,b)=>a.fecha.localeCompare(b.fecha));pintarSiPuedo()},errFB));
 }
+// Entrada con clave (sin correo): por dentro es una cuenta fija de Firebase cuya contraseña es la clave.
+const CLAVE_MAIL="organizador@chelito.app";
+const conClave=u=>!!u&&u.email===CLAVE_MAIL;
+const errClave=c=>({"auth/invalid-credential":"Clave incorrecta.","auth/wrong-password":"Clave incorrecta.","auth/user-not-found":"Todavía no hay clave. Toca «Es la primera vez: crear la clave».","auth/invalid-login-credentials":"Clave incorrecta.","auth/too-many-requests":"Demasiados intentos. Espera unos minutos.","auth/email-already-in-use":"La clave ya fue creada. Escríbela y toca Entrar.","auth/weak-password":"La clave debe tener al menos 6 letras o números.","auth/missing-password":"Escribe la clave.","auth/network-request-failed":"Sin internet. Revisa tu conexión.","auth/operation-not-allowed":"La entrada con clave no está activada en Firebase.","auth/requires-recent-login":"Por seguridad, sal y vuelve a entrar con la clave actual antes de cambiarla."})[c]||("No se pudo: "+c);
+async function entrarClave(crear){
+  const el=$("clave"),k=el?el.value:"";if(!k){toast("Escribe la clave.");el&&el.focus();return}
+  if(crear&&k.length<6){toast("La clave debe tener al menos 6 letras o números.");return}
+  if(crear&&!confirm("¿Crear la clave de Chelito? Anótala: es la que usarás en todos tus celulares."))return;
+  try{await (crear?FB.Au.createUserWithEmailAndPassword:FB.Au.signInWithEmailAndPassword)(FB.auth,CLAVE_MAIL,k)}catch(e){toast(errClave(e.code||e.message))}
+}
 async function entrar(){
   if(window.FIREBASE_EMULATOR&&window.TEST_EMAIL){const e=window.TEST_EMAIL;return FB.Au.signInWithCredential(FB.auth,FB.Au.GoogleAuthProvider.credential(JSON.stringify({sub:"t-"+e,email:e,email_verified:true}))).catch(x=>toast(x.code))} // solo pruebas locales
   try{await FB.Au.signInWithPopup(FB.auth,new FB.Au.GoogleAuthProvider())}catch(e){if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")toast("No se pudo entrar: "+(e.code||e.message))}}
@@ -424,7 +434,12 @@ function vEntrar(){
   if(MODO==="cargando")return card("Cargando…","Un momento, estamos trayendo tu evento.","");
   if(MODO==="error")return card("No se pudo abrir","Revisa tu internet y vuelve a cargar la página.",`<button class="btn-p" onclick="location.reload()">Volver a cargar</button>`);
   if(MODO==="sinacceso")return card("Esta cuenta no tiene acceso",`Entraste como <b>${esc(u&&u.email)}</b>. Pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.`,`<button class="btn-o" data-act="salir">Usar otra cuenta</button>`);
-  return card("Bienvenido a Chelito","Entra con tu cuenta de Google para ver y organizar tu evento.",`<button class="btn-p" data-act="entrar">Entrar con Google</button><button class="btn-o" data-go="guia">Ver la guía</button>`);
+  return card("Bienvenido a Chelito","Escribe la clave de Chelito para ver y organizar tu evento.",`<form id="fClave" style="width:100%;max-width:320px;margin:0 auto;display:grid;gap:10px" onsubmit="event.preventDefault();entrarClave(false)">
+      <label for="clave" style="position:absolute;left:-9999px">Clave</label>
+      <input id="clave" type="password" autocomplete="current-password" placeholder="Clave" style="text-align:center;font-size:20px">
+      <button class="btn-p" type="submit">Entrar</button></form>
+    <div style="width:100%;margin-top:6px"><button class="btn-o btn-s" type="button" data-act="crearClave">Es la primera vez: crear la clave</button></div>
+    <div style="width:100%;margin-top:4px"><button class="btn-o btn-s" type="button" data-act="entrar">Entrar con Google</button> <button class="btn-o btn-s" type="button" data-go="guia">Ver la guía</button></div>`);
 }
 
 /* ---------------- ANTES ---------------- */
@@ -705,9 +720,9 @@ function vEvento(){
   <section class="sec"><div class="sechead"><div><h2>Mensajes de WhatsApp</h2><p>Textos que se usan en los botones verdes. <code>{nombre}</code>, <code>{evento}</code> y <code>{enlace}</code> se cambian solos.</p></div></div>
     <div class="list">${[["invitar","Invitación"],["recordar","Recordatorio"],["gracias","Agradecimiento"]].map(([k,t])=>`<div class="row"><div><div class="who">${t}</div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(plantilla(k))}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editPlantilla" data-k="${k}">Cambiar</button></div></div>`).join("")}</div>
   </section>
-  <section class="sec"><div class="sechead"><div><h2>Organizadores</h2><p>${CON?`Entraste como <b>${esc(CON.email)}</b>. Estas personas también pueden entrar a Chelito con su cuenta de Google:`:"En modo de prueba no hay organizadores."}</p></div>${CON?`<button class="btn-p btn-s" data-act="nuevoAdmin">+ Dar acceso a alguien</button>`:""}</div>
+  <section class="sec"><div class="sechead"><div><h2>Organizadores</h2><p>${CON?`${conClave(CON)?"Entraste con la clave de Chelito. Cualquier celular con la clave puede entrar.":`Entraste como <b>${esc(CON.email)}</b>.`} Si quieres, también puedes dar acceso a cuentas de Google:`:"En modo de prueba no hay organizadores."}</p></div>${CON?`<button class="btn-p btn-s" data-act="nuevoAdmin">+ Dar acceso a alguien</button>`:""}</div>
     ${CON?`<div class="list">${ADMINS.length?ADMINS.map(a=>`<div class="row"><div><div class="who">${esc(a)}</div></div><div class="acts"><button class="btn-x btn-s" data-act="quitarAdmin" data-mail="${esc(a)}">Quitar acceso</button></div></div>`).join(""):`<div class="empty">Por ahora solo tú. Agrega a quien te ayude (por ejemplo, quien reciba en la entrada).</div>`}</div><p class="hint">Solo el organizador principal (el correo puesto en las reglas de Firebase) puede dar o quitar acceso.</p>`:""}
-    <div class="chips" style="margin-top:12px">${CON?`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button><button class="btn-x btn-s" data-act="salir">Cerrar sesión en este dispositivo</button>`
+    <div class="chips" style="margin-top:12px">${CON?`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button>${conClave(CON)?`<button class="btn-o btn-s" data-act="cambiarClave">Cambiar la clave</button>`:""}<button class="btn-x btn-s" data-act="salir">Cerrar sesión en este dispositivo</button>`
       :`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button>${MODO==="demo"?`<button class="btn-x btn-s" data-act="reiniciarDemo">Reiniciar datos de ejemplo</button>`:""}`}</div>
   </section>
   <section class="sec"><div class="sechead"><div><h2>Otros eventos</h2><p>Puedes organizar varios eventos (otro cumpleaños, una boda, un bautizo) en el mismo Chelito.</p></div><button class="btn-p btn-s" data-act="nuevoEvento">+ Crear otro evento</button></div>
@@ -739,13 +754,13 @@ function vGuia(){
     <p>Hazlo en una computadora, es más fácil. Después ya todo se maneja desde Chelito en tu celular y no tienes que volver a entrar a Firebase.</p>
     <ol>
       <li>Entra a <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> con tu Gmail y toca <b>Crear un proyecto</b>. Ponle de nombre <i>chelito</i> y desactiva Google Analytics.</li>
-      <li>En el menú <b>Compilación › Authentication</b> toca <b>Comenzar</b>, elige <b>Google</b>, actívalo, escoge tu correo y <b>Guardar</b>. Luego en <b>Configuración › Dominios autorizados</b> toca <b>Agregar dominio</b> y escribe <code>mamachelito80.github.io</code>.</li>
+      <li>En el menú <b>Compilación › Authentication</b> toca <b>Comenzar</b>, elige <b>Google</b>, actívalo, escoge tu correo y <b>Guardar</b>. Después toca <b>Agregar proveedor nuevo › Correo electrónico/contraseña</b>, actívalo y <b>Guardar</b> (es lo que permite entrar con la clave). Luego en <b>Configuración › Dominios autorizados</b> toca <b>Agregar dominio</b> y escribe <code>mamachelito80.github.io</code>.</li>
       <li>Escribe aquí tu correo de Gmail (será el organizador principal):<br><input type="email" id="correoReglas" placeholder="tucorreo@gmail.com" style="max-width:340px;margin:6px 0"></li>
       <li>En <b>Compilación › Firestore Database</b> toca <b>Crear base de datos</b>, deja la ubicación que aparece y elige <b>modo de producción</b>. En la pestaña <b>Reglas</b> borra todo, pega estas reglas y toca <b>Publicar</b>: <button class="btn-g btn-s" data-act="copiarReglas" data-f="reglas-firestore.txt">Copiar reglas de la base de datos</button></li>
       <li>En el engrane ⚙ › <b>Configuración del proyecto</b>, abajo en «Tus apps», toca <b>&lt;/&gt;</b>, registra la app con el nombre <i>Chelito</i> y copia el bloque <code>firebaseConfig</code>.</li>
       <li>Envía ese bloque a Claude en el chat del proyecto y lo ponemos en tu página (o pégalo en el archivo <code>firebase-config.js</code>). No es secreto: la seguridad la dan las reglas.</li>
       <li><b>Fotos y videos (gratis, sin tarjeta):</b> crea una cuenta en <a href="https://cloudinary.com/users/register_free" target="_blank" rel="noopener">cloudinary.com</a>. En <b>Settings › Upload › Upload presets</b> agrega uno con el nombre <code>chelito</code>, modo <b>Unsigned</b>, y en formatos permitidos pon <code>jpg,png,webp,heic,mp4,mov,m4a,mp3</code>. Manda a Claude tu <b>Cloud name</b> (aparece arriba en el panel de Cloudinary). Va en el mismo archivo <code>firebase-config.js</code>.</li>
-      <li>Abre Chelito en tu celular y toca <b>Entrar con Google</b>. ¡Listo!</li>
+      <li>Abre Chelito en tu celular, escribe la clave que quieras y toca <b>Es la primera vez: crear la clave</b>. ¡Listo!</li>
     </ol>
   </div></section>
 
@@ -794,7 +809,9 @@ function vGuia(){
     <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
     <details><summary>¿Las respuestas llegan al momento?</summary><p>Sí. Si tienes Chelito abierto, verás cada respuesta, mensaje o foto en cuanto el invitado la mande, sin recargar.</p></details>
     <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo.</p></details>
-    <details><summary>¿Puedo usar Chelito en otro celular con otro correo?</summary><p>Sí. Desde tu cuenta principal entra a <b>Evento › Organizadores</b>, toca <b>+ Dar acceso a alguien</b> y escribe el otro Gmail. Luego, en el otro celular, abre Chelito y toca <b>Entrar con Google</b> con ese correo. Los dos ven y cambian lo mismo al momento. Solo la cuenta principal puede dar o quitar accesos.</p></details>
+    <details><summary>¿Cómo entro desde otro celular?</summary><p>Abre Chelito en ese celular, escribe la <b>misma clave</b> y toca <b>Entrar</b>. No necesita correo. Todos los celulares ven y cambian lo mismo al momento.</p></details>
+    <details><summary>Olvidé la clave o quiero cambiarla</summary><p>Desde un celular que ya tenga Chelito abierto, ve a <b>Evento › Organizadores › Cambiar la clave</b>. Los demás celulares tendrán que entrar con la nueva. Si ya no tienes ninguno abierto, pide ayuda a Claude en el chat del proyecto.</p></details>
+    <details><summary>¿Es segura la clave?</summary><p>Solo quien tenga la clave ve tus invitados y respuestas. Usa una de al menos 8 letras y números que no sea fácil de adivinar (no la fecha de la fiesta), y compártela solo con quien te ayude.</p></details>
     <details><summary>Dice «Esta cuenta no tiene acceso»</summary><p>Revisa que en las reglas de Firebase esté tu correo (vuelve a copiarlas desde el paso 4 y publícalas), o pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.</p></details>
   </section></div>`;
 }
@@ -909,6 +926,8 @@ document.addEventListener("click",e=>{
     case"abrirEv":EV=S.eventos.find(e=>e.id===id);localStorage.setItem(LS.ev,id);TAB="antes";pintar();window.scrollTo(0,0);break;
     case"borrarEv":{const e2=S.eventos.find(e=>e.id===id);if(prompt("Esto borra la lista, pendientes y mesas de «"+e2.nombre+"» (las respuestas de los invitados siguen guardadas). Escribe BORRAR para confirmar:")!=="BORRAR")break;S.eventos=S.eventos.filter(e=>e!==e2);delete S.datos[id];if(EV===e2)EV=null;cambio();break}
     case"entrar":entrar();break;
+    case"crearClave":entrarClave(true);break;
+    case"cambiarClave":formDlg("Cambiar la clave",[{k:"v",label:"Nueva clave",req:true,hint:"Al menos 6 letras o números. Los demás celulares tendrán que entrar con la nueva."}],{},async o=>{if(String(o.v).length<6){toast("La clave debe tener al menos 6 letras o números.");return}try{await FB.Au.updatePassword(FB.user,String(o.v));toast("Clave cambiada")}catch(e){toast(errClave(e.code))}});break;
     case"salir":if(confirm("¿Cerrar sesión en este dispositivo? Tus datos siguen guardados.")){FB.Au.signOut(FB.auth);S={eventos:[],datos:{}};R={respuestas:[],mensajes:[],fotos:[]};EV=null}break;
     case"nuevoAdmin":formDlg("Dar acceso a otro organizador",[{k:"m",label:"Correo de Gmail de la persona",type:"email",req:true,hint:"Entrará a Chelito con ese correo."}],{},async o=>{const m=o.m.toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){toast("Escribe un correo válido");return}
       try{await FB.F.setDoc(dref("admins",m),{desde:FB.F.serverTimestamp()});toast("Listo: "+m+" ya puede entrar")}catch(e){toast(e.code==="permission-denied"?"Solo el organizador principal puede dar acceso":"No se pudo guardar")}},{ok:"Dar acceso"});break;

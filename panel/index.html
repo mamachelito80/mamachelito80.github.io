@@ -207,6 +207,7 @@ dialog .dacts .sp{flex:1}
     <button role="tab" data-tab="antes">Antes<span class="n">invitados y pendientes</span></button>
     <button role="tab" data-tab="durante">Durante<span class="n">llegadas y mesas</span></button>
     <button role="tab" data-tab="despues">Después<span class="n">mensajes, fotos y gracias</span></button>
+    <button role="tab" data-tab="notas">Notas<span class="n">bloc de notas</span></button>
     <button role="tab" data-tab="invitacion">Invitación<span class="n">textos, fotos y video</span></button>
     <button role="tab" data-tab="evento">Evento<span class="n">datos y conexión</span></button>
     <button role="tab" data-tab="guia">Guía<span class="n">cómo se usa</span></button>
@@ -246,7 +247,7 @@ let S={version:0,eventos:[],datos:{}};   // estado del panel
 let R={respuestas:[],mensajes:[],fotos:[]}; // lo que llega de la invitación (del evento abierto)
 let EV=null;             // evento actual
 let TAB="antes";
-const UI={filtro:"todos",buscar:"",buscarLleg:"",soloConf:true};
+const UI={filtro:"todos",buscar:"",buscarLleg:"",buscarNota:"",soloConf:true};
 
 const PLANT={
   invitar:"Hola {nombre} 🌹 Con mucho cariño te invitamos a celebrar {evento}. Abre tu invitación aquí y confírmanos tu asistencia, por favor:\n{enlace}",
@@ -259,7 +260,7 @@ function D(){ // datos del evento actual
   if(!EV)return null;
   const d=S.datos[EV.id]||(S.datos[EV.id]={});
   d.invitados=d.invitados||[];d.pendientes=d.pendientes||[];d.mesas=d.mesas||[];
-  d.llegadas=d.llegadas||{};d.gracias=d.gracias||{};d.ocultos=d.ocultos||{};d.plantillas=d.plantillas||{};
+  d.notas=d.notas||[];d.llegadas=d.llegadas||{};d.gracias=d.gracias||{};d.ocultos=d.ocultos||{};d.plantillas=d.plantillas||{};
   return d;
 }
 const plantilla=k=>(D().plantillas[k]||PLANT[k]);
@@ -308,7 +309,7 @@ function errFB(e){console.error(e);if(e&&e.code==="permission-denied"){MODO="sin
 // Aplica cambios que llegan de la nube sin estorbar si estás escribiendo en un formulario
 function cuandoLibre(f){if(document.querySelector("dialog[open]"))libreCola.push(f);else f()}
 function pintarSiPuedo(){setSync("Al día ✓");const a=document.activeElement;
-  if(document.querySelector("dialog[open]")||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!["buscar","buscarLleg"].includes(a.id))){pintarLuego=true;return}pintar()}
+  if(document.querySelector("dialog[open]")||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!["buscar","buscarLleg","buscarNota"].includes(a.id))){pintarLuego=true;return}pintar()}
 function suscribirGeneral(u){
   subsG.push(FB.F.onSnapshot(dref("config","eventos"),s=>cuandoLibre(()=>{
     CON=u;MODO="listo";
@@ -423,7 +424,7 @@ function pintar(){
   if(MODO==="demo")h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Con la clave de Chelito verás tus datos reales y las respuestas llegarán aquí solas.</p><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
   if(MODO!=="demo"&&MODO!=="listo"&&TAB!=="guia")h+=vEntrar();
   else if(!EV&&TAB!=="guia")h+=`<div class="empty"><h2>Aún no tienes eventos</h2><p>Crea tu primer evento para empezar a organizar.</p><button class="btn-p" data-act="nuevoEvento">Crear evento</button></div>`;
-  else h+=({antes:vAntes,durante:vDurante,despues:vDespues,invitacion:vInvitacion,evento:vEvento,guia:vGuia})[TAB]();
+  else h+=({antes:vAntes,durante:vDurante,despues:vDespues,notas:vNotas,invitacion:vInvitacion,evento:vEvento,guia:vGuia})[TAB]();
   m.innerHTML=h;
   window.scrollTo(0,y);
 }
@@ -532,6 +533,22 @@ function librMensajes(){
   [...X.por.values(),...X.sueltas].forEach(r=>{if(r.mensaje)out.push({key:"r"+r.id,nombre:r.nombre,texto:r.mensaje,fecha:r.fecha,src:"Confirmación",col:"respuestas",id:r.id})});
   mensajes().forEach(m=>out.push({key:"m"+m.id,nombre:m.nombre||"Anónimo",texto:m.mensaje,fecha:m.fecha,src:"Libro de mensajes",col:"mensajes",id:m.id}));
   return out.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+}
+/* ---------------- NOTAS ---------------- */
+function vNotas(){
+  const d=D(),q=norm(UI.buscarNota),fx=n=>{const t=new Date(n.cambio||n.fecha||0);return isNaN(t)||!t.getTime()?"":t.toLocaleDateString("es-MX",{day:"numeric",month:"short"})};
+  const todas=d.notas.slice().sort((a,b)=>(b.fija?1:0)-(a.fija?1:0)||String(b.cambio||b.fecha||"").localeCompare(String(a.cambio||a.fecha||"")));
+  const ls=todas.filter(n=>!q||norm((n.titulo||"")+" "+(n.texto||"")).includes(q));
+  return`<section class="sec"><div class="sechead"><div><h2>Bloc de notas</h2><p>Anota lo que no quieras olvidar: ideas, teléfonos, el menú, lo que dijo el salón… Solo lo ves tú y quien tenga la clave.</p></div><button class="btn-p btn-s" data-act="nuevaNota">+ Nueva nota</button></div>
+    ${d.notas.length?`<div class="tools"><input type="search" id="buscarNota" placeholder="Buscar en mis notas…" value="${esc(UI.buscarNota)}" aria-label="Buscar en mis notas"></div>`:""}
+    <div class="list">${ls.length?ls.map(n=>`<div class="row"><div><div class="who">${n.fija?"📌 ":""}${esc(n.titulo||"Sin título")}</div><div class="meta"><span>${esc(fx(n))}</span></div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(n.texto||"")}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editNota" data-id="${esc(n.id)}">Abrir</button><button class="btn-o btn-s" data-act="copiarNota" data-id="${esc(n.id)}">Copiar</button><button class="btn-o btn-s" data-act="fijarNota" data-id="${esc(n.id)}">${n.fija?"Quitar fijado":"Fijar"}</button></div></div>`).join(""):`<div class="empty">${d.notas.length?"No hay notas con esa búsqueda.":"Todavía no tienes notas. Toca <b>+ Nueva nota</b> para empezar."}</div>`}</div>
+  </section>`;
+}
+function notaDlg(n){
+  const nuevo=!n,d=D();n=n||{};
+  formDlg(nuevo?"Nueva nota":"Nota",[{k:"titulo",label:"Título",ph:"Ej. Menú, Teléfonos, Ideas"},{k:"texto",label:"Nota",type:"textarea",rows:10,ph:"Escribe aquí…"}],n,
+    o=>{if(!o.titulo&&!o.texto){return}const ahora=new Date().toISOString();if(nuevo)d.notas.push({id:uid(),fecha:ahora,cambio:ahora,fija:false,titulo:o.titulo,texto:o.texto});else Object.assign(n,o,{cambio:ahora});cambio()},
+    nuevo?null:{borrar:()=>{d.notas=d.notas.filter(x=>x!==n);cambio()},borrarTxt:"¿Borrar esta nota?",ok:"Guardar"});
 }
 function vDespues(){
   const d=D(),X=cruzar(),libro=librMensajes(),fs=fotos();
@@ -766,6 +783,9 @@ function vGuia(){
       <li><b>Agradecimientos.</b> Aparecen quienes asistieron, confirmaron o mandaron mensaje. Toca <b>Agradecer</b> para mandarles un mensaje por WhatsApp y marca la casilla cuando ya lo hiciste.</li>
     </ol></div></section>
 
+  <section class="sec"><div class="card"><h3 style="margin-top:0">Notas</h3>
+    <p>En la pestaña <b>Notas</b> tienes tu bloc de notas: toca <b>+ Nueva nota</b>, ponle título y escribe. Con <b>Fijar</b> la dejas arriba, con <b>Copiar</b> la pasas a WhatsApp y con <b>Abrir</b> la cambias o la borras. Se guardan solas y las ves en todos tus celulares.</p></div></section>
+
   <section class="sec"><h3>Preguntas frecuentes</h3>
     <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo queda guardado. En otro celular solo escribes la clave.</p></details>
     <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
@@ -861,6 +881,10 @@ document.addEventListener("click",e=>{
       formDlg("¿De quién es esta respuesta?",[{k:"g",label:"«"+r.nombre+"» es…",type:"select",opts:ops}],{},o=>{const g=d.invitados.find(x=>x.id===o.g);g.alias=(g.alias||[]).concat(r.id);if(!g.tel&&r.tel)g.tel=r.tel;cambio();toast("Respuesta asignada a "+g.nombre)},{ok:"Juntar"});break}
     case"borrarResp":borrarDoc("respuestas",id);break;
     case"nuevoPen":penDlg();break;
+    case"nuevaNota":notaDlg();break;
+    case"editNota":notaDlg(d.notas.find(n=>n.id===id));break;
+    case"copiarNota":{const n=d.notas.find(x=>x.id===id);if(n)copy((n.titulo?n.titulo+"\n\n":"")+(n.texto||""),"Nota copiada");break}
+    case"fijarNota":{const n=d.notas.find(x=>x.id===id);if(n){n.fija=!n.fija;cambio()}break}
     case"editPen":penDlg(d.pendientes.find(p=>p.id===id));break;
     case"togglePen":{const p=d.pendientes.find(p=>p.id===id);p.hecho=t.checked;cambio();break}
     case"sugeridos":SUGERIDOS.forEach(texto=>{if(!d.pendientes.some(p=>p.texto===texto))d.pendientes.push({id:uid(),texto,quien:"",fecha:"",hecho:false})});cambio();break;
@@ -902,7 +926,7 @@ document.addEventListener("change",e=>{const t=e.target;
   if(t.dataset.act==="colVal"||t.dataset.act==="colNom"){const c=invVal("colors");c[+t.dataset.n][t.dataset.act==="colVal"?0:1]=t.value;inv().colors=c;guardar()}
 });
 document.addEventListener("input",e=>{const t=e.target;
-  if(t.id==="buscar"||t.id==="buscarLleg"){UI[t.id]=t.value;const pos=t.selectionStart;pintar();const n=$(t.id);n.focus();n.setSelectionRange(pos,pos)}
+  if(t.id==="buscar"||t.id==="buscarLleg"||t.id==="buscarNota"){UI[t.id]=t.value;const pos=t.selectionStart;pintar();const n=$(t.id);n.focus();n.setSelectionRange(pos,pos)}
 });
 $("dlg").addEventListener("close",()=>{const c=libreCola;libreCola=[];c.forEach(f=>f());if(pintarLuego||c.length){pintarLuego=false;pintar()}});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pintarLuego&&!document.querySelector("dialog[open]")&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){pintarLuego=false;pintar()}},50));

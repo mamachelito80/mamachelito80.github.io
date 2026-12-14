@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.mamachelito80.chelito",
+    "sha256_cert_fingerprints": ["CA:D5:C3:C0:8D:5A:74:8B:9F:19:57:53:3A:09:59:FE:41:DC:57:44:96:7C:BF:0D:B2:37:7C:A4:85:01:D9:8B"]
+  }
+}]

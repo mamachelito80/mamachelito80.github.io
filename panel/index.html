@@ -7,6 +7,12 @@
 <meta name="theme-color" content="#3a0c1d">
 <title>Chelito · Panel organizador de eventos</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235a1830'/%3E%3Cpath d='M28 34h44M28 50h44M28 66h28' stroke='%23e2c27c' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chelito">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Great+Vibes&family=Nunito+Sans:wght@400;600;700&display=swap">
 <style>
@@ -44,6 +50,7 @@ header{background:radial-gradient(ellipse at 30% 0%,#7a2342,#3a0c1d 70%,#22060e)
 .evsel{display:flex;gap:8px;align-items:center;flex:1 1 260px}
 .evsel select{background:#4a1026;color:#fbeedd;border-color:#9a7535;font-weight:700}
 .sync{font-size:13px;color:#e6cfc0;white-space:nowrap}
+#instalar{padding:6px 14px;font-size:14px;border-radius:999px;border:0;cursor:pointer}
 .sync.err{color:#ffb4a8}
 nav.tabs{max-width:980px;margin:0 auto;display:flex;gap:4px;padding:8px 10px 0;overflow-x:auto;scrollbar-width:none}
 nav.tabs button{background:transparent;color:#e6cfc0;border-radius:12px 12px 0 0;min-height:48px;padding:0 16px;font-size:16px;flex:1 0 auto}
@@ -194,6 +201,7 @@ dialog .dacts .sp{flex:1}
     <div class="brand"><svg aria-hidden="true"><use href="#lrose"/></svg><div><b>Chelito</b><small id="hTitle">Panel organizador</small></div></div>
     <div class="evsel"><label for="evPick" class="sr" style="position:absolute;left:-9999px">Evento</label><select id="evPick" aria-label="Elegir evento"></select></div>
     <span class="sync" id="sync" role="status"></span>
+    <button type="button" class="btn-g" id="instalar" hidden>Instalar app</button>
   </div>
   <nav class="tabs" role="tablist" aria-label="Secciones">
     <button role="tab" data-tab="antes">Antes<span class="n">invitados y pendientes</span></button>
@@ -717,6 +725,16 @@ function vGuia(){
     <p class="hint">Los invitados no ven este panel. Solo entran las cuentas de Google que tú autorices.</p></div>
   </section>
 
+  <section class="sec" id="g-instalar"><div class="card"><h3 style="margin-top:0">Tener Chelito como app en tu celular</h3>
+    <p>Chelito se instala como una app: queda con su ícono en tu pantalla de inicio y se abre a pantalla completa. No hace falta Play Store. Necesitas tener Google Chrome en el celular (ya viene en casi todos los Android).</p>
+    <ol>
+      <li><b>Android, con el archivo APK:</b> en tu celular toca <a href="chelito.apk" download>Descargar Chelito.apk</a>. Al terminar, abre el archivo. Si Android dice que no permite instalar apps de esta fuente, toca <b>Configuración</b>, activa <b>Permitir de esta fuente</b>, regresa y toca <b>Instalar</b>. Si aparece un aviso de Play Protect, toca <b>Más detalles › Instalar de todas formas</b> (sale porque la app no viene de la Play Store).</li>
+      <li><b>Android, sin descargar nada:</b> abre <b>mamachelito80.github.io/panel</b> en Chrome y toca el botón dorado <b>Instalar app</b> de arriba. Si no aparece, toca el menú <b>⋮</b> y elige <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li>
+      <li><b>iPhone (Safari):</b> abre la misma dirección, toca el botón <b>Compartir</b> (el cuadrito con flecha) y elige <b>Agregar a inicio</b>.</li>
+      <li>Busca el ícono dorado con la <b>C</b> en tu pantalla y ábrelo. La primera vez entra con tu cuenta de Google; después ya se queda abierta.</li>
+    </ol>
+    <p class="hint">Las personas que te ayuden el día del evento pueden instalarla igual en su celular.</p></div></section>
+
   <section class="sec" id="g-conectar"><div class="card"><h3 style="margin-top:0">Primera vez: preparar Firebase (una sola vez, unos 15 minutos)</h3>
     <p>Hazlo en una computadora, es más fácil. Después ya todo se maneja desde Chelito en tu celular y no tienes que volver a entrar a Firebase.</p>
     <ol>
@@ -775,7 +793,6 @@ function vGuia(){
     <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo se guarda en tu Firebase. En otro celular solo entras con tu cuenta de Google.</p></details>
     <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
     <details><summary>¿Las respuestas llegan al momento?</summary><p>Sí. Si tienes Chelito abierto, verás cada respuesta, mensaje o foto en cuanto el invitado la mande, sin recargar.</p></details>
-    <details><summary>¿Cuánto cuesta?</summary><p>Nada. Firebase (respuestas, mensajes y listas) y Cloudinary (fotos y videos) se usan en su plan gratis y ninguno pide tarjeta. Cloudinary gratis guarda unos 25 GB al mes, de sobra para una fiesta. Cada video puede pesar hasta 100 MB; si pesa más, súbelo a YouTube como «No listado».</p></details>
     <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo.</p></details>
     <details><summary>Dice «Esta cuenta no tiene acceso»</summary><p>Revisa que en las reglas de Firebase esté tu correo (vuelve a copiarlas desde el paso 4 y publícalas), o pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.</p></details>
   </section></div>`;
@@ -911,6 +928,13 @@ $("dlg").addEventListener("close",()=>{const c=libreCola;libreCola=[];c.forEach(
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pintarLuego&&!document.querySelector("dialog[open]")&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){pintarLuego=false;pintar()}},50));
 
 /* ---------------- Inicio ---------------- */
+/* ---------------- Instalar como app ---------------- */
+let avisoInstalar=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();avisoInstalar=e;$("instalar").hidden=false});
+window.addEventListener("appinstalled",()=>{avisoInstalar=null;$("instalar").hidden=true;toast("¡Chelito quedó instalada!")});
+$("instalar").addEventListener("click",async()=>{if(!avisoInstalar)return;avisoInstalar.prompt();try{await avisoInstalar.userChoice}catch(e){}avisoInstalar=null;$("instalar").hidden=true});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+
 TAB=localStorage.getItem(LS.tab)||"guia";
 if(location.hash==="#guia")TAB="guia";
 if(MODO==="demo")cargarDemo();else iniciarFirebase();

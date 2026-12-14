@@ -42,8 +42,9 @@ service cloud.firestore {
       allow read, delete: if organizador();
       allow create: if request.resource.data.keys().hasOnly(['nombre','ruta','url','fecha'])
         && txt(request.resource.data, 'nombre', 120) && request.resource.data.ruta is string
-        && request.resource.data.ruta.matches('eventos/' + evento + '/invitados/.+')
+        && request.resource.data.ruta.matches('chelito/' + evento + '/invitados/.+')
         && request.resource.data.url is string && request.resource.data.url.size() < 1000
+        && request.resource.data.url.matches('https://res[.]cloudinary[.]com/.+')
         && request.resource.data.fecha is timestamp;
     }
   }

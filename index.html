@@ -564,7 +564,10 @@ const DEF={};document.querySelectorAll("[data-t]").forEach(el=>DEF[el.dataset.t]
 const FBC=(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.projectId)?window.FIREBASE_CONFIG:null,EMU=!!window.FIREBASE_EMULATOR;
 EV.api=!!FBC;
 const FSU=FBC&&(EMU?"http://127.0.0.1:8080":"https://firestore.googleapis.com")+"/v1/projects/"+FBC.projectId+"/databases/(default)/documents";
-const STU=FBC&&(EMU?"http://127.0.0.1:9199":"https://firebasestorage.googleapis.com")+"/v0/b/"+FBC.storageBucket+"/o";
+// Fotos y videos se guardan en Cloudinary (plan gratis, sin tarjeta).
+const CLD=(window.CLOUDINARY_CONFIG&&window.CLOUDINARY_CONFIG.cloudName&&window.CLOUDINARY_CONFIG.uploadPreset)?window.CLOUDINARY_CONFIG:null;
+function cldSubir(blob,carpeta){const f=new FormData();f.append("file",blob);f.append("upload_preset",CLD.uploadPreset);f.append("folder",carpeta);
+  return fetch("https://api.cloudinary.com/v1_1/"+encodeURIComponent(CLD.cloudName)+"/image/upload",{method:"POST",body:f}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
 const fsKey=()=>"?key="+encodeURIComponent(FBC.apiKey||"");
 function fsWrite(path,obj,method){const fields={fecha:{timestampValue:new Date().toISOString()}};
   Object.keys(obj).forEach(k=>fields[k]=typeof obj[k]==="number"?{integerValue:String(obj[k])}:{stringValue:String(obj[k]==null?"":obj[k])});
@@ -595,7 +598,7 @@ function aplicar(){
     if(typeof v!=="string"){el.innerHTML=DEF[el.dataset.t];el.style.display=""}
     else if(!v.trim())el.style.display="none";else{el.innerHTML=fmtT(v);el.style.display=""}});
   document.querySelectorAll("[data-sec]").forEach(sec=>{const k=sec.dataset.sec;
-    sec.hidden=EV.ocultar.includes(k)||(k==="fotos"&&!EV.api)||(k==="recuerdos"&&!EV.photos.length)||(k==="historia"&&!EV.story.length)||(k==="programa"&&!EV.program.length)});
+    sec.hidden=EV.ocultar.includes(k)||(k==="fotos"&&!(EV.api&&CLD))||(k==="recuerdos"&&!EV.photos.length)||(k==="historia"&&!EV.story.length)||(k==="programa"&&!EV.program.length)});
   const ed=EV.edad;DAYS=Math.round(ed*365.25);
   document.querySelectorAll(".edad").forEach(el=>el.textContent=ed);
   $("t-days").textContent=DAYS.toLocaleString("es-MX")+" días de amor, fe y bendiciones";
@@ -674,11 +677,8 @@ $("bSend").addEventListener("click",async e=>{if(!bMsg.value.trim()){e.preventDe
 // Fotos de los invitados
 const toJpeg=(file,max)=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),"image/jpeg",.82)};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u});
 async function subirFoto(blob,nombre){
-  const ruta=`eventos/${EVID}/invitados/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
-  const r=await fetch(STU+"?uploadType=media&name="+encodeURIComponent(ruta),{method:"POST",headers:{"Content-Type":"image/jpeg"},body:blob});
-  if(!r.ok)throw new Error("HTTP "+r.status);const m=await r.json();
-  const url=STU+"/"+encodeURIComponent(ruta)+"?alt=media"+(m.downloadTokens?"&token="+m.downloadTokens.split(",")[0]:"");
-  await fsWrite("eventos/"+EVID+"/fotos",{nombre,ruta,url},"POST");
+  const m=await cldSubir(blob,"chelito/"+EVID+"/invitados");if(!m.secure_url)throw new Error("sin url");
+  await fsWrite("eventos/"+EVID+"/fotos",{nombre,ruta:m.public_id||"",url:m.secure_url},"POST");
 }
 $("pFiles").addEventListener("change",()=>{const fs=[...$("pFiles").files].slice(0,10);$("pPrev").innerHTML=fs.map(f=>`<img alt="" src="${URL.createObjectURL(f)}">`).join("");$("pOk").classList.remove("on")});
 $("pSend").addEventListener("click",async()=>{const fs=[...$("pFiles").files].filter(f=>/^image\//.test(f.type)).slice(0,10),b=$("pSend"),er=$("pErr");

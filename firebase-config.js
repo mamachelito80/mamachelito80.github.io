@@ -8,3 +8,10 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "216901195197",
   appId: "1:216901195197:web:39d93f949489ad8ad86ed4"
 };
+
+// Fotos y videos (Cloudinary, plan gratis). cloudName: el «Cloud name» de la cuenta;
+// uploadPreset: preset sin firmar (Unsigned) llamado "chelito".
+window.CLOUDINARY_CONFIG = {
+  cloudName: "",
+  uploadPreset: "chelito"
+};

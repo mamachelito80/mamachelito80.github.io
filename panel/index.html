@@ -420,7 +420,7 @@ function pintar(){
   const m=$("main");
   const y=window.scrollY;
   let h="";
-  if(MODO==="demo")h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Cuando Firebase esté configurado, entrarás con tu cuenta de Google y las respuestas reales llegarán aquí solas.</p><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
+  if(MODO==="demo")h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Con la clave de Chelito verás tus datos reales y las respuestas llegarán aquí solas.</p><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
   if(MODO!=="demo"&&MODO!=="listo"&&TAB!=="guia")h+=vEntrar();
   else if(!EV&&TAB!=="guia")h+=`<div class="empty"><h2>Aún no tienes eventos</h2><p>Crea tu primer evento para empezar a organizar.</p><button class="btn-p" data-act="nuevoEvento">Crear evento</button></div>`;
   else h+=({antes:vAntes,durante:vDurante,despues:vDespues,invitacion:vInvitacion,evento:vEvento,guia:vGuia})[TAB]();
@@ -433,13 +433,13 @@ function vEntrar(){
   const card=(t,p,b)=>`<div class="card" style="text-align:center;padding:34px 20px;max-width:560px;margin:20px auto"><svg width="56" height="56" style="color:var(--gold)"><use href="#lrose"/></svg><h2 style="margin:8px 0">${t}</h2><p>${p}</p><div class="chips" style="justify-content:center">${b}</div></div>`;
   if(MODO==="cargando")return card("Cargando…","Un momento, estamos trayendo tu evento.","");
   if(MODO==="error")return card("No se pudo abrir","Revisa tu internet y vuelve a cargar la página.",`<button class="btn-p" onclick="location.reload()">Volver a cargar</button>`);
-  if(MODO==="sinacceso")return card("Esta cuenta no tiene acceso",`Entraste como <b>${esc(u&&u.email)}</b>. Pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.`,`<button class="btn-o" data-act="salir">Usar otra cuenta</button>`);
+  if(MODO==="sinacceso")return card("Esta cuenta no tiene acceso",`Entraste como <b>${esc(u&&u.email)}</b>. Cierra sesión y entra con la clave de Chelito.`,`<button class="btn-o" data-act="salir">Entrar con la clave</button>`);
   return card("Bienvenido a Chelito","Escribe la clave de Chelito para ver y organizar tu evento.",`<form id="fClave" style="width:100%;max-width:320px;margin:0 auto;display:grid;gap:10px" onsubmit="event.preventDefault();entrarClave(false)">
       <label for="clave" style="position:absolute;left:-9999px">Clave</label>
       <input id="clave" type="password" autocomplete="current-password" placeholder="Clave" style="text-align:center;font-size:20px">
       <button class="btn-p" type="submit">Entrar</button></form>
     <div style="width:100%;margin-top:6px"><button class="btn-o btn-s" type="button" data-act="crearClave">Es la primera vez: crear la clave</button></div>
-    <div style="width:100%;margin-top:4px"><button class="btn-o btn-s" type="button" data-act="entrar">Entrar con Google</button> <button class="btn-o btn-s" type="button" data-go="guia">Ver la guía</button></div>`);
+    <div style="width:100%;margin-top:4px"><button class="btn-o btn-s" type="button" data-go="guia">Ver la guía</button></div>`);
 }
 
 /* ---------------- ANTES ---------------- */
@@ -598,7 +598,7 @@ function subirArchivo(blob,nombre,prog){
 }
 function elegir(accept,multiple){return new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept=accept;i.multiple=!!multiple;i.onchange=()=>ok([...i.files]);i.click()})}
 async function subirFotos(multiple){
-  if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir fotos.":"Primero entra con tu cuenta de Google.");return[]}
+  if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir fotos.":"Primero entra con la clave.");return[]}
   if(!CLD){toast("Falta conectar Cloudinary (mira la Guía).");return[]}
   const fs=(await elegir("image/*",multiple)).filter(f=>/^image\//.test(f.type));const out=[];
   for(let i=0;i<fs.length;i++){setSync(`Subiendo foto ${i+1} de ${fs.length}…`);
@@ -627,7 +627,7 @@ function vInvitacion(){
 
   <section class="sec" id="i-sec"><div class="sechead"><div><h2>Mostrar u ocultar secciones</h2><p>Quita la palomita para esconder una sección de la invitación.</p></div></div>
     <div class="secs">${SECC.map(([k,t])=>`<label><input type="checkbox" class="check" data-act="secToggle" data-k="${k}" ${oc.includes(k)?"":"checked"}>${esc(t)}</label>`).join("")}</div>
-    ${!CON?`<p class="hint">«Comparte tus fotos» solo aparece cuando la invitación está conectada a Firebase.</p>`:""}
+    ${!CON?`<p class="hint">«Comparte tus fotos» aparece en la invitación cuando entras con la clave.</p>`:""}
   </section>
 
   <section class="sec" id="i-rec"><div class="sechead"><div><h2>Recuerdos (galería)</h2><p>${plural(photos.length,"foto","fotos")}. Usa las flechas para cambiar el orden.</p></div>
@@ -684,7 +684,7 @@ async function accionInv(a,t){
     case"galMover":{const ph=invVal("photos"),d=+t.dataset.d;[ph[n],ph[n+d]]=[ph[n+d],ph[n]];setLista("photos",ph);break}
     case"galQuitar":if(confirm("¿Quitar esta foto de la galería?")){const ph=invVal("photos");ph.splice(n,1);setLista("photos",ph)}break;
     case"fotoRecuerdo":{const ph=invVal("photos")||[],src=t.dataset.src,k=ph.findIndex(p=>p.src===src);if(k>=0)ph.splice(k,1);else{const libre=ph.findIndex(p=>!p.src);if(libre>=0)ph[libre].src=src;else ph.push({src,cap:"Foto de "+t.dataset.nombre})}setLista("photos",ph);toast(k>=0?"Se quitó de Recuerdos":"Agregada a Recuerdos");break}
-    case"vidSubir":{if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir videos.":"Primero entra con tu cuenta de Google.");break}const [f]=await elegir("video/*,audio/*");if(!f)break;
+    case"vidSubir":{if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir videos.":"Primero entra con la clave.");break}const [f]=await elegir("video/*,audio/*");if(!f)break;
       if(!CLD){toast("Falta conectar Cloudinary (mira la Guía).");break}
       if(f.size>MAXVID){toast("El video pesa más de 100 MB. Súbelo a YouTube como «No listado» y usa «Usar enlace de YouTube».");break}
       try{const url=await subirArchivo(f,f.name,k=>setSync("Subiendo video "+Math.round(k*100)+"%… no cierres esta pantalla"));inv().video=url;cambio();toast("¡Video subido!")}catch(e){console.error(e);setSync("No se pudo subir el video",true)}break}
@@ -720,8 +720,8 @@ function vEvento(){
   <section class="sec"><div class="sechead"><div><h2>Mensajes de WhatsApp</h2><p>Textos que se usan en los botones verdes. <code>{nombre}</code>, <code>{evento}</code> y <code>{enlace}</code> se cambian solos.</p></div></div>
     <div class="list">${[["invitar","Invitación"],["recordar","Recordatorio"],["gracias","Agradecimiento"]].map(([k,t])=>`<div class="row"><div><div class="who">${t}</div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(plantilla(k))}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editPlantilla" data-k="${k}">Cambiar</button></div></div>`).join("")}</div>
   </section>
-  <section class="sec"><div class="sechead"><div><h2>Organizadores</h2><p>${CON?`${conClave(CON)?"Entraste con la clave de Chelito. Cualquier celular con la clave puede entrar.":`Entraste como <b>${esc(CON.email)}</b>.`} Si quieres, también puedes dar acceso a cuentas de Google:`:"En modo de prueba no hay organizadores."}</p></div>${CON?`<button class="btn-p btn-s" data-act="nuevoAdmin">+ Dar acceso a alguien</button>`:""}</div>
-    ${CON?`<div class="list">${ADMINS.length?ADMINS.map(a=>`<div class="row"><div><div class="who">${esc(a)}</div></div><div class="acts"><button class="btn-x btn-s" data-act="quitarAdmin" data-mail="${esc(a)}">Quitar acceso</button></div></div>`).join(""):`<div class="empty">Por ahora solo tú. Agrega a quien te ayude (por ejemplo, quien reciba en la entrada).</div>`}</div><p class="hint">Solo el organizador principal (el correo puesto en las reglas de Firebase) puede dar o quitar acceso.</p>`:""}
+  <section class="sec"><div class="sechead"><div><h2>Acceso</h2><p>${CON?"Cualquier celular con la clave de Chelito puede entrar y ver lo mismo. Compártela solo con quien te ayude.":"En modo de prueba no hace falta clave."}</p></div></div>
+    ${CON&&ADMINS.length?`<div class="list">${ADMINS.map(a=>`<div class="row"><div><div class="who">${esc(a)}</div></div><div class="acts"><button class="btn-x btn-s" data-act="quitarAdmin" data-mail="${esc(a)}">Quitar acceso</button></div></div>`).join("")}</div>`:""}
     <div class="chips" style="margin-top:12px">${CON?`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button>${conClave(CON)?`<button class="btn-o btn-s" data-act="cambiarClave">Cambiar la clave</button>`:""}<button class="btn-x btn-s" data-act="salir">Cerrar sesión en este dispositivo</button>`
       :`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button>${MODO==="demo"?`<button class="btn-x btn-s" data-act="reiniciarDemo">Reiniciar datos de ejemplo</button>`:""}`}</div>
   </section>
@@ -733,36 +733,14 @@ function vEvento(){
 /* ---------------- GUÍA ---------------- */
 function vGuia(){
   return`<div class="guide">
-  <section class="sec"><h2>Guía de uso</h2><p class="phase" style="margin-top:6px">Chelito es tu ayudante para organizar la fiesta. Todo lo que tus invitados responden en la invitación llega solo aquí, y desde aquí también puedes cambiar la invitación. Ya no tienes que juntar mensajes de WhatsApp.</p>
-  <div class="card"><h3 style="margin-top:0">Cómo funciona</h3>
-    <div class="flow"><div><b>1</b>El invitado abre su invitación</div><div><b>2</b>Confirma, deja un mensaje o sube fotos</div><div><b>3</b>Se guarda en tu Firebase</div><div><b>4</b>Tú lo ves aquí, ordenado por evento</div></div>
-    <p>Chelito tiene tres partes, una para cada momento: <b>Antes</b> (invitados, respuestas y pendientes), <b>Durante</b> (llegadas y mesas) y <b>Después</b> (libro de mensajes, fotos y agradecimientos). En <b>Invitación</b> cambias textos, fotos y video. Arriba puedes cambiar de evento.</p>
-    <p class="hint">Los invitados no ven este panel. Solo entran las cuentas de Google que tú autorices.</p></div>
-  </section>
+  <section class="sec"><h2>Guía de uso</h2><p class="phase" style="margin-top:6px">Chelito es tu ayudante para organizar la fiesta. Lo que tus invitados responden en la invitación llega solo aquí. Tiene tres partes, una para cada momento: <b>Antes</b>, <b>Durante</b> y <b>Después</b>.</p></section>
 
-  <section class="sec" id="g-instalar"><div class="card"><h3 style="margin-top:0">Tener Chelito como app en tu celular</h3>
-    <p>Chelito se instala como una app: queda con su ícono en tu pantalla de inicio y se abre a pantalla completa. No hace falta Play Store. Necesitas tener Google Chrome en el celular (ya viene en casi todos los Android).</p>
+  <section class="sec" id="g-entrar"><div class="card"><h3 style="margin-top:0">Cómo entrar</h3>
     <ol>
-      <li><b>Android, con el archivo APK:</b> en tu celular toca <a href="chelito.apk" download>Descargar Chelito.apk</a>. Al terminar, abre el archivo. Si Android dice que no permite instalar apps de esta fuente, toca <b>Configuración</b>, activa <b>Permitir de esta fuente</b>, regresa y toca <b>Instalar</b>. Si aparece un aviso de Play Protect, toca <b>Más detalles › Instalar de todas formas</b> (sale porque la app no viene de la Play Store).</li>
-      <li><b>Android, sin descargar nada:</b> abre <b>mamachelito80.github.io/panel</b> en Chrome y toca el botón dorado <b>Instalar app</b> de arriba. Si no aparece, toca el menú <b>⋮</b> y elige <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li>
-      <li><b>iPhone (Safari):</b> abre la misma dirección, toca el botón <b>Compartir</b> (el cuadrito con flecha) y elige <b>Agregar a inicio</b>.</li>
-      <li>Busca el ícono dorado con la <b>C</b> en tu pantalla y ábrelo. La primera vez entra con tu cuenta de Google; después ya se queda abierta.</li>
-    </ol>
-    <p class="hint">Las personas que te ayuden el día del evento pueden instalarla igual en su celular.</p></div></section>
-
-  <section class="sec" id="g-conectar"><div class="card"><h3 style="margin-top:0">Primera vez: preparar Firebase (una sola vez, unos 15 minutos)</h3>
-    <p>Hazlo en una computadora, es más fácil. Después ya todo se maneja desde Chelito en tu celular y no tienes que volver a entrar a Firebase.</p>
-    <ol>
-      <li>Entra a <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> con tu Gmail y toca <b>Crear un proyecto</b>. Ponle de nombre <i>chelito</i> y desactiva Google Analytics.</li>
-      <li>En el menú <b>Compilación › Authentication</b> toca <b>Comenzar</b>, elige <b>Google</b>, actívalo, escoge tu correo y <b>Guardar</b>. Después toca <b>Agregar proveedor nuevo › Correo electrónico/contraseña</b>, actívalo y <b>Guardar</b> (es lo que permite entrar con la clave). Luego en <b>Configuración › Dominios autorizados</b> toca <b>Agregar dominio</b> y escribe <code>mamachelito80.github.io</code>.</li>
-      <li>Escribe aquí tu correo de Gmail (será el organizador principal):<br><input type="email" id="correoReglas" placeholder="tucorreo@gmail.com" style="max-width:340px;margin:6px 0"></li>
-      <li>En <b>Compilación › Firestore Database</b> toca <b>Crear base de datos</b>, deja la ubicación que aparece y elige <b>modo de producción</b>. En la pestaña <b>Reglas</b> borra todo, pega estas reglas y toca <b>Publicar</b>: <button class="btn-g btn-s" data-act="copiarReglas" data-f="reglas-firestore.txt">Copiar reglas de la base de datos</button></li>
-      <li>En el engrane ⚙ › <b>Configuración del proyecto</b>, abajo en «Tus apps», toca <b>&lt;/&gt;</b>, registra la app con el nombre <i>Chelito</i> y copia el bloque <code>firebaseConfig</code>.</li>
-      <li>Envía ese bloque a Claude en el chat del proyecto y lo ponemos en tu página (o pégalo en el archivo <code>firebase-config.js</code>). No es secreto: la seguridad la dan las reglas.</li>
-      <li><b>Fotos y videos (gratis, sin tarjeta):</b> crea una cuenta en <a href="https://cloudinary.com/users/register_free" target="_blank" rel="noopener">cloudinary.com</a>. En <b>Settings › Upload › Upload presets</b> agrega uno con el nombre <code>chelito</code>, modo <b>Unsigned</b>, y en formatos permitidos pon <code>jpg,png,webp,heic,mp4,mov,m4a,mp3</code>. Manda a Claude tu <b>Cloud name</b> (aparece arriba en el panel de Cloudinary). Va en el mismo archivo <code>firebase-config.js</code>.</li>
-      <li>Abre Chelito en tu celular, escribe la clave que quieras y toca <b>Es la primera vez: crear la clave</b>. ¡Listo!</li>
-    </ol>
-  </div></section>
+      <li><b>Instala Chelito en tu celular.</b> En Android toca <a href="chelito.apk" download>Descargar Chelito.apk</a> y ábrelo. Si el celular pide permiso, toca <b>Configuración › Permitir de esta fuente</b>, regresa y toca <b>Instalar</b>. Si sale un aviso de Play Protect, toca <b>Instalar de todas formas</b>. En iPhone abre esta página en Safari, toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</li>
+      <li><b>La primera vez:</b> abre Chelito, escribe la clave que quieras (al menos 6 letras o números) y toca <b>Es la primera vez: crear la clave</b>. Anótala.</li>
+      <li><b>Las siguientes veces, o en otro celular:</b> escribe la misma clave y toca <b>Entrar</b>. Todos los celulares con la clave ven lo mismo al momento.</li>
+    </ol></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Antes del evento</h3>
     <ol>
@@ -778,7 +756,7 @@ function vGuia(){
     <ol>
       <li><b>Llegadas.</b> Quien reciba en la entrada abre el panel en su celular, busca el nombre y toca <b>✓ Llegó</b>. Con <b>−</b> y <b>+</b> ajusta cuántas personas llegaron de verdad. Si llega alguien que no estaba en la lista, usa <b>+ Llegó alguien que no estaba en la lista</b>.</li>
       <li><b>Mesas.</b> Crea las mesas con cuántos lugares tienen y asigna a cada invitado. Verás cuántos lugares quedan. Toca <b>Imprimir acomodo</b> para tener la lista en papel.</li>
-      <li>Dale acceso a la persona de la entrada desde <b>Evento › Organizadores › + Dar acceso a alguien</b>, con su correo de Gmail. Ella entra a Chelito con su propia cuenta.</li>
+      <li>Dale la <b>clave</b> a la persona que reciba en la entrada para que abra Chelito en su celular.</li>
     </ol></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Después del evento</h3>
@@ -788,31 +766,13 @@ function vGuia(){
       <li><b>Agradecimientos.</b> Aparecen quienes asistieron, confirmaron o mandaron mensaje. Toca <b>Agradecer</b> para mandarles un mensaje por WhatsApp y marca la casilla cuando ya lo hiciste.</li>
     </ol></div></section>
 
-  <section class="sec"><div class="card"><h3 style="margin-top:0">Cambiar la invitación (textos, fotos y video)</h3>
-    <ol>
-      <li>Entra a la pestaña <b>Invitación</b>. Todo lo que cambies ahí se guarda solo y aparece en la invitación la próxima vez que alguien la abra.</li>
-      <li><b>Datos principales:</b> nombre, años, fecha, hora, ciudad y fecha límite para confirmar.</li>
-      <li><b>Mostrar u ocultar:</b> quita la palomita de cualquier sección que no quieras (por ejemplo el versículo o el video).</li>
-      <li><b>Recuerdos:</b> toca <b>+ Subir fotos</b> o <b>Poner foto</b> en un espacio pendiente. Ordénalas con las flechas y escribe su pie de foto. Las fotos quedan guardadas en tu Firebase.</li>
-      <li><b>Fotos de los invitados:</b> en <b>Después › Fotos</b> toca <b>Poner en Recuerdos</b> para que una foto que subió un invitado aparezca en la galería de la invitación.</li>
-      <li><b>Video:</b> sube un video corto directo, o pega un enlace de YouTube. Para videos largos, súbelo a YouTube como «No listado».</li>
-      <li><b>Historia, Programa, Familia y Vestimenta:</b> agrega, cambia o borra cada elemento. A cada momento de la historia le puedes poner su foto.</li>
-      <li><b>Textos:</b> cambia cualquier frase. Si la dejas vacía, desaparece. El botón <b>Original</b> regresa el texto de antes.</li>
-    </ol>
-    <p class="hint">En modo de prueba puedes practicar, pero los cambios solo llegan a la invitación real cuando Firebase está listo.</p></div></section>
-
-  <section class="sec"><div class="card"><h3 style="margin-top:0">Varios eventos</h3>
-    <p>Arriba, en la lista de eventos, elige <b>+ Crear otro evento</b>. Cada evento tiene un <b>código</b> (por ejemplo <code>chelo80</code>). La invitación de ese evento manda sus respuestas con ese código, y así nada se mezcla. Todos usan el mismo Firebase.</p></div></section>
-
   <section class="sec"><h3>Preguntas frecuentes</h3>
-    <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo se guarda en tu Firebase. En otro celular solo entras con tu cuenta de Google.</p></details>
+    <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo queda guardado. En otro celular solo escribes la clave.</p></details>
     <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
     <details><summary>¿Las respuestas llegan al momento?</summary><p>Sí. Si tienes Chelito abierto, verás cada respuesta, mensaje o foto en cuanto el invitado la mande, sin recargar.</p></details>
     <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo.</p></details>
-    <details><summary>¿Cómo entro desde otro celular?</summary><p>Abre Chelito en ese celular, escribe la <b>misma clave</b> y toca <b>Entrar</b>. No necesita correo. Todos los celulares ven y cambian lo mismo al momento.</p></details>
-    <details><summary>Olvidé la clave o quiero cambiarla</summary><p>Desde un celular que ya tenga Chelito abierto, ve a <b>Evento › Organizadores › Cambiar la clave</b>. Los demás celulares tendrán que entrar con la nueva. Si ya no tienes ninguno abierto, pide ayuda a Claude en el chat del proyecto.</p></details>
+    <details><summary>Olvidé la clave o quiero cambiarla</summary><p>Desde un celular que ya tenga Chelito abierto, ve a <b>Evento › Acceso › Cambiar la clave</b>. Los demás celulares tendrán que entrar con la nueva. Si ya no tienes ninguno abierto, pide ayuda a Claude en el chat del proyecto.</p></details>
     <details><summary>¿Es segura la clave?</summary><p>Solo quien tenga la clave ve tus invitados y respuestas. Usa una de al menos 8 letras y números que no sea fácil de adivinar (no la fecha de la fiesta), y compártela solo con quien te ayude.</p></details>
-    <details><summary>Dice «Esta cuenta no tiene acceso»</summary><p>Revisa que en las reglas de Firebase esté tu correo (vuelve a copiarlas desde el paso 4 y publícalas), o pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.</p></details>
   </section></div>`;
 }
 

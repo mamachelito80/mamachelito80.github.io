@@ -7,6 +7,12 @@
 <meta name="theme-color" content="#3a0c1d">
 <title>Chelito · Panel organizador de eventos</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235a1830'/%3E%3Cpath d='M28 34h44M28 50h44M28 66h28' stroke='%23e2c27c' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chelito">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Great+Vibes&family=Nunito+Sans:wght@400;600;700&display=swap">
 <style>
@@ -44,6 +50,7 @@ header{background:radial-gradient(ellipse at 30% 0%,#7a2342,#3a0c1d 70%,#22060e)
 .evsel{display:flex;gap:8px;align-items:center;flex:1 1 260px}
 .evsel select{background:#4a1026;color:#fbeedd;border-color:#9a7535;font-weight:700}
 .sync{font-size:13px;color:#e6cfc0;white-space:nowrap}
+#instalar{padding:6px 14px;font-size:14px;border-radius:999px;border:0;cursor:pointer}
 .sync.err{color:#ffb4a8}
 nav.tabs{max-width:980px;margin:0 auto;display:flex;gap:4px;padding:8px 10px 0;overflow-x:auto;scrollbar-width:none}
 nav.tabs button{background:transparent;color:#e6cfc0;border-radius:12px 12px 0 0;min-height:48px;padding:0 16px;font-size:16px;flex:1 0 auto}
@@ -194,6 +201,7 @@ dialog .dacts .sp{flex:1}
     <div class="brand"><svg aria-hidden="true"><use href="#lrose"/></svg><div><b>Chelito</b><small id="hTitle">Panel organizador</small></div></div>
     <div class="evsel"><label for="evPick" class="sr" style="position:absolute;left:-9999px">Evento</label><select id="evPick" aria-label="Elegir evento"></select></div>
     <span class="sync" id="sync" role="status"></span>
+    <button type="button" class="btn-g" id="instalar" hidden>Instalar app</button>
   </div>
   <nav class="tabs" role="tablist" aria-label="Secciones">
     <button role="tab" data-tab="antes">Antes<span class="n">invitados y pendientes</span></button>
@@ -327,6 +335,16 @@ function elegirEvento(){
   subsEv.push(FB.F.onSnapshot(cref("eventos",id,"mensajes"),q=>{R.mensajes=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",mensaje:x.mensaje||""}});pintarSiPuedo()},errFB));
   subsEv.push(FB.F.onSnapshot(cref("eventos",id,"fotos"),q=>{R.fotos=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",url:x.url||"",ruta:x.ruta||""}}).sort((a,b)=>a.fecha.localeCompare(b.fecha));pintarSiPuedo()},errFB));
 }
+// Entrada con clave (sin correo): por dentro es una cuenta fija de Firebase cuya contraseña es la clave.
+const CLAVE_MAIL="organizador@chelito.app";
+const conClave=u=>!!u&&u.email===CLAVE_MAIL;
+const errClave=c=>({"auth/invalid-credential":"Clave incorrecta.","auth/wrong-password":"Clave incorrecta.","auth/user-not-found":"Todavía no hay clave. Toca «Es la primera vez: crear la clave».","auth/invalid-login-credentials":"Clave incorrecta.","auth/too-many-requests":"Demasiados intentos. Espera unos minutos.","auth/email-already-in-use":"La clave ya fue creada. Escríbela y toca Entrar.","auth/weak-password":"La clave debe tener al menos 6 letras o números.","auth/missing-password":"Escribe la clave.","auth/network-request-failed":"Sin internet. Revisa tu conexión.","auth/operation-not-allowed":"La entrada con clave no está activada en Firebase.","auth/requires-recent-login":"Por seguridad, sal y vuelve a entrar con la clave actual antes de cambiarla."})[c]||("No se pudo: "+c);
+async function entrarClave(crear){
+  const el=$("clave"),k=el?el.value:"";if(!k){toast("Escribe la clave.");el&&el.focus();return}
+  if(crear&&k.length<6){toast("La clave debe tener al menos 6 letras o números.");return}
+  if(crear&&!confirm("¿Crear la clave de Chelito? Anótala: es la que usarás en todos tus celulares."))return;
+  try{await (crear?FB.Au.createUserWithEmailAndPassword:FB.Au.signInWithEmailAndPassword)(FB.auth,CLAVE_MAIL,k)}catch(e){toast(errClave(e.code||e.message))}
+}
 async function entrar(){
   if(window.FIREBASE_EMULATOR&&window.TEST_EMAIL){const e=window.TEST_EMAIL;return FB.Au.signInWithCredential(FB.auth,FB.Au.GoogleAuthProvider.credential(JSON.stringify({sub:"t-"+e,email:e,email_verified:true}))).catch(x=>toast(x.code))} // solo pruebas locales
   try{await FB.Au.signInWithPopup(FB.auth,new FB.Au.GoogleAuthProvider())}catch(e){if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")toast("No se pudo entrar: "+(e.code||e.message))}}
@@ -402,7 +420,7 @@ function pintar(){
   const m=$("main");
   const y=window.scrollY;
   let h="";
-  if(MODO==="demo")h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Cuando Firebase esté configurado, entrarás con tu cuenta de Google y las respuestas reales llegarán aquí solas.</p><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
+  if(MODO==="demo")h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Con la clave de Chelito verás tus datos reales y las respuestas llegarán aquí solas.</p><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
   if(MODO!=="demo"&&MODO!=="listo"&&TAB!=="guia")h+=vEntrar();
   else if(!EV&&TAB!=="guia")h+=`<div class="empty"><h2>Aún no tienes eventos</h2><p>Crea tu primer evento para empezar a organizar.</p><button class="btn-p" data-act="nuevoEvento">Crear evento</button></div>`;
   else h+=({antes:vAntes,durante:vDurante,despues:vDespues,invitacion:vInvitacion,evento:vEvento,guia:vGuia})[TAB]();
@@ -415,8 +433,13 @@ function vEntrar(){
   const card=(t,p,b)=>`<div class="card" style="text-align:center;padding:34px 20px;max-width:560px;margin:20px auto"><svg width="56" height="56" style="color:var(--gold)"><use href="#lrose"/></svg><h2 style="margin:8px 0">${t}</h2><p>${p}</p><div class="chips" style="justify-content:center">${b}</div></div>`;
   if(MODO==="cargando")return card("Cargando…","Un momento, estamos trayendo tu evento.","");
   if(MODO==="error")return card("No se pudo abrir","Revisa tu internet y vuelve a cargar la página.",`<button class="btn-p" onclick="location.reload()">Volver a cargar</button>`);
-  if(MODO==="sinacceso")return card("Esta cuenta no tiene acceso",`Entraste como <b>${esc(u&&u.email)}</b>. Pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.`,`<button class="btn-o" data-act="salir">Usar otra cuenta</button>`);
-  return card("Bienvenido a Chelito","Entra con tu cuenta de Google para ver y organizar tu evento.",`<button class="btn-p" data-act="entrar">Entrar con Google</button><button class="btn-o" data-go="guia">Ver la guía</button>`);
+  if(MODO==="sinacceso")return card("Esta cuenta no tiene acceso",`Entraste como <b>${esc(u&&u.email)}</b>. Cierra sesión y entra con la clave de Chelito.`,`<button class="btn-o" data-act="salir">Entrar con la clave</button>`);
+  return card("Bienvenido a Chelito","Escribe la clave de Chelito para ver y organizar tu evento.",`<form id="fClave" style="width:100%;max-width:320px;margin:0 auto;display:grid;gap:10px" onsubmit="event.preventDefault();entrarClave(false)">
+      <label for="clave" style="position:absolute;left:-9999px">Clave</label>
+      <input id="clave" type="password" autocomplete="current-password" placeholder="Clave" style="text-align:center;font-size:20px">
+      <button class="btn-p" type="submit">Entrar</button></form>
+    <div style="width:100%;margin-top:6px"><button class="btn-o btn-s" type="button" data-act="crearClave">Es la primera vez: crear la clave</button></div>
+    <div style="width:100%;margin-top:4px"><button class="btn-o btn-s" type="button" data-go="guia">Ver la guía</button></div>`);
 }
 
 /* ---------------- ANTES ---------------- */
@@ -575,7 +598,7 @@ function subirArchivo(blob,nombre,prog){
 }
 function elegir(accept,multiple){return new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept=accept;i.multiple=!!multiple;i.onchange=()=>ok([...i.files]);i.click()})}
 async function subirFotos(multiple){
-  if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir fotos.":"Primero entra con tu cuenta de Google.");return[]}
+  if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir fotos.":"Primero entra con la clave.");return[]}
   if(!CLD){toast("Falta conectar Cloudinary (mira la Guía).");return[]}
   const fs=(await elegir("image/*",multiple)).filter(f=>/^image\//.test(f.type));const out=[];
   for(let i=0;i<fs.length;i++){setSync(`Subiendo foto ${i+1} de ${fs.length}…`);
@@ -604,7 +627,7 @@ function vInvitacion(){
 
   <section class="sec" id="i-sec"><div class="sechead"><div><h2>Mostrar u ocultar secciones</h2><p>Quita la palomita para esconder una sección de la invitación.</p></div></div>
     <div class="secs">${SECC.map(([k,t])=>`<label><input type="checkbox" class="check" data-act="secToggle" data-k="${k}" ${oc.includes(k)?"":"checked"}>${esc(t)}</label>`).join("")}</div>
-    ${!CON?`<p class="hint">«Comparte tus fotos» solo aparece cuando la invitación está conectada a Firebase.</p>`:""}
+    ${!CON?`<p class="hint">«Comparte tus fotos» aparece en la invitación cuando entras con la clave.</p>`:""}
   </section>
 
   <section class="sec" id="i-rec"><div class="sechead"><div><h2>Recuerdos (galería)</h2><p>${plural(photos.length,"foto","fotos")}. Usa las flechas para cambiar el orden.</p></div>
@@ -661,7 +684,7 @@ async function accionInv(a,t){
     case"galMover":{const ph=invVal("photos"),d=+t.dataset.d;[ph[n],ph[n+d]]=[ph[n+d],ph[n]];setLista("photos",ph);break}
     case"galQuitar":if(confirm("¿Quitar esta foto de la galería?")){const ph=invVal("photos");ph.splice(n,1);setLista("photos",ph)}break;
     case"fotoRecuerdo":{const ph=invVal("photos")||[],src=t.dataset.src,k=ph.findIndex(p=>p.src===src);if(k>=0)ph.splice(k,1);else{const libre=ph.findIndex(p=>!p.src);if(libre>=0)ph[libre].src=src;else ph.push({src,cap:"Foto de "+t.dataset.nombre})}setLista("photos",ph);toast(k>=0?"Se quitó de Recuerdos":"Agregada a Recuerdos");break}
-    case"vidSubir":{if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir videos.":"Primero entra con tu cuenta de Google.");break}const [f]=await elegir("video/*,audio/*");if(!f)break;
+    case"vidSubir":{if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir videos.":"Primero entra con la clave.");break}const [f]=await elegir("video/*,audio/*");if(!f)break;
       if(!CLD){toast("Falta conectar Cloudinary (mira la Guía).");break}
       if(f.size>MAXVID){toast("El video pesa más de 100 MB. Súbelo a YouTube como «No listado» y usa «Usar enlace de YouTube».");break}
       try{const url=await subirArchivo(f,f.name,k=>setSync("Subiendo video "+Math.round(k*100)+"%… no cierres esta pantalla"));inv().video=url;cambio();toast("¡Video subido!")}catch(e){console.error(e);setSync("No se pudo subir el video",true)}break}
@@ -697,9 +720,9 @@ function vEvento(){
   <section class="sec"><div class="sechead"><div><h2>Mensajes de WhatsApp</h2><p>Textos que se usan en los botones verdes. <code>{nombre}</code>, <code>{evento}</code> y <code>{enlace}</code> se cambian solos.</p></div></div>
     <div class="list">${[["invitar","Invitación"],["recordar","Recordatorio"],["gracias","Agradecimiento"]].map(([k,t])=>`<div class="row"><div><div class="who">${t}</div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(plantilla(k))}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editPlantilla" data-k="${k}">Cambiar</button></div></div>`).join("")}</div>
   </section>
-  <section class="sec"><div class="sechead"><div><h2>Organizadores</h2><p>${CON?`Entraste como <b>${esc(CON.email)}</b>. Estas personas también pueden entrar a Chelito con su cuenta de Google:`:"En modo de prueba no hay organizadores."}</p></div>${CON?`<button class="btn-p btn-s" data-act="nuevoAdmin">+ Dar acceso a alguien</button>`:""}</div>
-    ${CON?`<div class="list">${ADMINS.length?ADMINS.map(a=>`<div class="row"><div><div class="who">${esc(a)}</div></div><div class="acts"><button class="btn-x btn-s" data-act="quitarAdmin" data-mail="${esc(a)}">Quitar acceso</button></div></div>`).join(""):`<div class="empty">Por ahora solo tú. Agrega a quien te ayude (por ejemplo, quien reciba en la entrada).</div>`}</div><p class="hint">Solo el organizador principal (el correo puesto en las reglas de Firebase) puede dar o quitar acceso.</p>`:""}
-    <div class="chips" style="margin-top:12px">${CON?`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button><button class="btn-x btn-s" data-act="salir">Cerrar sesión en este dispositivo</button>`
+  <section class="sec"><div class="sechead"><div><h2>Acceso</h2><p>${CON?"Cualquier celular con la clave de Chelito puede entrar y ver lo mismo. Compártela solo con quien te ayude.":"En modo de prueba no hace falta clave."}</p></div></div>
+    ${CON&&ADMINS.length?`<div class="list">${ADMINS.map(a=>`<div class="row"><div><div class="who">${esc(a)}</div></div><div class="acts"><button class="btn-x btn-s" data-act="quitarAdmin" data-mail="${esc(a)}">Quitar acceso</button></div></div>`).join("")}</div>`:""}
+    <div class="chips" style="margin-top:12px">${CON?`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button>${conClave(CON)?`<button class="btn-o btn-s" data-act="cambiarClave">Cambiar la clave</button>`:""}<button class="btn-x btn-s" data-act="salir">Cerrar sesión en este dispositivo</button>`
       :`<button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button>${MODO==="demo"?`<button class="btn-x btn-s" data-act="reiniciarDemo">Reiniciar datos de ejemplo</button>`:""}`}</div>
   </section>
   <section class="sec"><div class="sechead"><div><h2>Otros eventos</h2><p>Puedes organizar varios eventos (otro cumpleaños, una boda, un bautizo) en el mismo Chelito.</p></div><button class="btn-p btn-s" data-act="nuevoEvento">+ Crear otro evento</button></div>
@@ -710,26 +733,14 @@ function vEvento(){
 /* ---------------- GUÍA ---------------- */
 function vGuia(){
   return`<div class="guide">
-  <section class="sec"><h2>Guía de uso</h2><p class="phase" style="margin-top:6px">Chelito es tu ayudante para organizar la fiesta. Todo lo que tus invitados responden en la invitación llega solo aquí, y desde aquí también puedes cambiar la invitación. Ya no tienes que juntar mensajes de WhatsApp.</p>
-  <div class="card"><h3 style="margin-top:0">Cómo funciona</h3>
-    <div class="flow"><div><b>1</b>El invitado abre su invitación</div><div><b>2</b>Confirma, deja un mensaje o sube fotos</div><div><b>3</b>Se guarda en tu Firebase</div><div><b>4</b>Tú lo ves aquí, ordenado por evento</div></div>
-    <p>Chelito tiene tres partes, una para cada momento: <b>Antes</b> (invitados, respuestas y pendientes), <b>Durante</b> (llegadas y mesas) y <b>Después</b> (libro de mensajes, fotos y agradecimientos). En <b>Invitación</b> cambias textos, fotos y video. Arriba puedes cambiar de evento.</p>
-    <p class="hint">Los invitados no ven este panel. Solo entran las cuentas de Google que tú autorices.</p></div>
-  </section>
+  <section class="sec"><h2>Guía de uso</h2><p class="phase" style="margin-top:6px">Chelito es tu ayudante para organizar la fiesta. Lo que tus invitados responden en la invitación llega solo aquí. Tiene tres partes, una para cada momento: <b>Antes</b>, <b>Durante</b> y <b>Después</b>.</p></section>
 
-  <section class="sec" id="g-conectar"><div class="card"><h3 style="margin-top:0">Primera vez: preparar Firebase (una sola vez, unos 15 minutos)</h3>
-    <p>Hazlo en una computadora, es más fácil. Después ya todo se maneja desde Chelito en tu celular y no tienes que volver a entrar a Firebase.</p>
+  <section class="sec" id="g-entrar"><div class="card"><h3 style="margin-top:0">Cómo entrar</h3>
     <ol>
-      <li>Entra a <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> con tu Gmail y toca <b>Crear un proyecto</b>. Ponle de nombre <i>chelito</i> y desactiva Google Analytics.</li>
-      <li>En el menú <b>Compilación › Authentication</b> toca <b>Comenzar</b>, elige <b>Google</b>, actívalo, escoge tu correo y <b>Guardar</b>. Luego en <b>Configuración › Dominios autorizados</b> toca <b>Agregar dominio</b> y escribe <code>mamachelito80.github.io</code>.</li>
-      <li>Escribe aquí tu correo de Gmail (será el organizador principal):<br><input type="email" id="correoReglas" placeholder="tucorreo@gmail.com" style="max-width:340px;margin:6px 0"></li>
-      <li>En <b>Compilación › Firestore Database</b> toca <b>Crear base de datos</b>, deja la ubicación que aparece y elige <b>modo de producción</b>. En la pestaña <b>Reglas</b> borra todo, pega estas reglas y toca <b>Publicar</b>: <button class="btn-g btn-s" data-act="copiarReglas" data-f="reglas-firestore.txt">Copiar reglas de la base de datos</button></li>
-      <li>En el engrane ⚙ › <b>Configuración del proyecto</b>, abajo en «Tus apps», toca <b>&lt;/&gt;</b>, registra la app con el nombre <i>Chelito</i> y copia el bloque <code>firebaseConfig</code>.</li>
-      <li>Envía ese bloque a Claude en el chat del proyecto y lo ponemos en tu página (o pégalo en el archivo <code>firebase-config.js</code>). No es secreto: la seguridad la dan las reglas.</li>
-      <li><b>Fotos y videos (gratis, sin tarjeta):</b> crea una cuenta en <a href="https://cloudinary.com/users/register_free" target="_blank" rel="noopener">cloudinary.com</a>. En <b>Settings › Upload › Upload presets</b> agrega uno con el nombre <code>chelito</code>, modo <b>Unsigned</b>, y en formatos permitidos pon <code>jpg,png,webp,heic,mp4,mov,m4a,mp3</code>. Manda a Claude tu <b>Cloud name</b> (aparece arriba en el panel de Cloudinary). Va en el mismo archivo <code>firebase-config.js</code>.</li>
-      <li>Abre Chelito en tu celular y toca <b>Entrar con Google</b>. ¡Listo!</li>
-    </ol>
-  </div></section>
+      <li><b>Instala Chelito en tu celular.</b> En Android toca <a href="chelito.apk" download>Descargar Chelito.apk</a> y ábrelo. Si el celular pide permiso, toca <b>Configuración › Permitir de esta fuente</b>, regresa y toca <b>Instalar</b>. Si sale un aviso de Play Protect, toca <b>Instalar de todas formas</b>. En iPhone abre esta página en Safari, toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</li>
+      <li><b>La primera vez:</b> abre Chelito, escribe la clave que quieras (al menos 6 letras o números) y toca <b>Es la primera vez: crear la clave</b>. Anótala.</li>
+      <li><b>Las siguientes veces, o en otro celular:</b> escribe la misma clave y toca <b>Entrar</b>. Todos los celulares con la clave ven lo mismo al momento.</li>
+    </ol></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Antes del evento</h3>
     <ol>
@@ -745,7 +756,7 @@ function vGuia(){
     <ol>
       <li><b>Llegadas.</b> Quien reciba en la entrada abre el panel en su celular, busca el nombre y toca <b>✓ Llegó</b>. Con <b>−</b> y <b>+</b> ajusta cuántas personas llegaron de verdad. Si llega alguien que no estaba en la lista, usa <b>+ Llegó alguien que no estaba en la lista</b>.</li>
       <li><b>Mesas.</b> Crea las mesas con cuántos lugares tienen y asigna a cada invitado. Verás cuántos lugares quedan. Toca <b>Imprimir acomodo</b> para tener la lista en papel.</li>
-      <li>Dale acceso a la persona de la entrada desde <b>Evento › Organizadores › + Dar acceso a alguien</b>, con su correo de Gmail. Ella entra a Chelito con su propia cuenta.</li>
+      <li>Dale la <b>clave</b> a la persona que reciba en la entrada para que abra Chelito en su celular.</li>
     </ol></div></section>
 
   <section class="sec"><div class="card"><h3 style="margin-top:0">Después del evento</h3>
@@ -755,29 +766,13 @@ function vGuia(){
       <li><b>Agradecimientos.</b> Aparecen quienes asistieron, confirmaron o mandaron mensaje. Toca <b>Agradecer</b> para mandarles un mensaje por WhatsApp y marca la casilla cuando ya lo hiciste.</li>
     </ol></div></section>
 
-  <section class="sec"><div class="card"><h3 style="margin-top:0">Cambiar la invitación (textos, fotos y video)</h3>
-    <ol>
-      <li>Entra a la pestaña <b>Invitación</b>. Todo lo que cambies ahí se guarda solo y aparece en la invitación la próxima vez que alguien la abra.</li>
-      <li><b>Datos principales:</b> nombre, años, fecha, hora, ciudad y fecha límite para confirmar.</li>
-      <li><b>Mostrar u ocultar:</b> quita la palomita de cualquier sección que no quieras (por ejemplo el versículo o el video).</li>
-      <li><b>Recuerdos:</b> toca <b>+ Subir fotos</b> o <b>Poner foto</b> en un espacio pendiente. Ordénalas con las flechas y escribe su pie de foto. Las fotos quedan guardadas en tu Firebase.</li>
-      <li><b>Fotos de los invitados:</b> en <b>Después › Fotos</b> toca <b>Poner en Recuerdos</b> para que una foto que subió un invitado aparezca en la galería de la invitación.</li>
-      <li><b>Video:</b> sube un video corto directo, o pega un enlace de YouTube. Para videos largos, súbelo a YouTube como «No listado».</li>
-      <li><b>Historia, Programa, Familia y Vestimenta:</b> agrega, cambia o borra cada elemento. A cada momento de la historia le puedes poner su foto.</li>
-      <li><b>Textos:</b> cambia cualquier frase. Si la dejas vacía, desaparece. El botón <b>Original</b> regresa el texto de antes.</li>
-    </ol>
-    <p class="hint">En modo de prueba puedes practicar, pero los cambios solo llegan a la invitación real cuando Firebase está listo.</p></div></section>
-
-  <section class="sec"><div class="card"><h3 style="margin-top:0">Varios eventos</h3>
-    <p>Arriba, en la lista de eventos, elige <b>+ Crear otro evento</b>. Cada evento tiene un <b>código</b> (por ejemplo <code>chelo80</code>). La invitación de ese evento manda sus respuestas con ese código, y así nada se mezcla. Todos usan el mismo Firebase.</p></div></section>
-
   <section class="sec"><h3>Preguntas frecuentes</h3>
-    <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo se guarda en tu Firebase. En otro celular solo entras con tu cuenta de Google.</p></details>
+    <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo queda guardado. En otro celular solo escribes la clave.</p></details>
     <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
     <details><summary>¿Las respuestas llegan al momento?</summary><p>Sí. Si tienes Chelito abierto, verás cada respuesta, mensaje o foto en cuanto el invitado la mande, sin recargar.</p></details>
-    <details><summary>¿Cuánto cuesta?</summary><p>Nada. Firebase (respuestas, mensajes y listas) y Cloudinary (fotos y videos) se usan en su plan gratis y ninguno pide tarjeta. Cloudinary gratis guarda unos 25 GB al mes, de sobra para una fiesta. Cada video puede pesar hasta 100 MB; si pesa más, súbelo a YouTube como «No listado».</p></details>
     <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo.</p></details>
-    <details><summary>Dice «Esta cuenta no tiene acceso»</summary><p>Revisa que en las reglas de Firebase esté tu correo (vuelve a copiarlas desde el paso 4 y publícalas), o pide al organizador principal que te agregue en <b>Evento › Organizadores</b>.</p></details>
+    <details><summary>Olvidé la clave o quiero cambiarla</summary><p>Desde un celular que ya tenga Chelito abierto, ve a <b>Evento › Acceso › Cambiar la clave</b>. Los demás celulares tendrán que entrar con la nueva. Si ya no tienes ninguno abierto, pide ayuda a Claude en el chat del proyecto.</p></details>
+    <details><summary>¿Es segura la clave?</summary><p>Solo quien tenga la clave ve tus invitados y respuestas. Usa una de al menos 8 letras y números que no sea fácil de adivinar (no la fecha de la fiesta), y compártela solo con quien te ayude.</p></details>
   </section></div>`;
 }
 
@@ -891,6 +886,8 @@ document.addEventListener("click",e=>{
     case"abrirEv":EV=S.eventos.find(e=>e.id===id);localStorage.setItem(LS.ev,id);TAB="antes";pintar();window.scrollTo(0,0);break;
     case"borrarEv":{const e2=S.eventos.find(e=>e.id===id);if(prompt("Esto borra la lista, pendientes y mesas de «"+e2.nombre+"» (las respuestas de los invitados siguen guardadas). Escribe BORRAR para confirmar:")!=="BORRAR")break;S.eventos=S.eventos.filter(e=>e!==e2);delete S.datos[id];if(EV===e2)EV=null;cambio();break}
     case"entrar":entrar();break;
+    case"crearClave":entrarClave(true);break;
+    case"cambiarClave":formDlg("Cambiar la clave",[{k:"v",label:"Nueva clave",req:true,hint:"Al menos 6 letras o números. Los demás celulares tendrán que entrar con la nueva."}],{},async o=>{if(String(o.v).length<6){toast("La clave debe tener al menos 6 letras o números.");return}try{await FB.Au.updatePassword(FB.user,String(o.v));toast("Clave cambiada")}catch(e){toast(errClave(e.code))}});break;
     case"salir":if(confirm("¿Cerrar sesión en este dispositivo? Tus datos siguen guardados.")){FB.Au.signOut(FB.auth);S={eventos:[],datos:{}};R={respuestas:[],mensajes:[],fotos:[]};EV=null}break;
     case"nuevoAdmin":formDlg("Dar acceso a otro organizador",[{k:"m",label:"Correo de Gmail de la persona",type:"email",req:true,hint:"Entrará a Chelito con ese correo."}],{},async o=>{const m=o.m.toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){toast("Escribe un correo válido");return}
       try{await FB.F.setDoc(dref("admins",m),{desde:FB.F.serverTimestamp()});toast("Listo: "+m+" ya puede entrar")}catch(e){toast(e.code==="permission-denied"?"Solo el organizador principal puede dar acceso":"No se pudo guardar")}},{ok:"Dar acceso"});break;
@@ -911,6 +908,13 @@ $("dlg").addEventListener("close",()=>{const c=libreCola;libreCola=[];c.forEach(
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pintarLuego&&!document.querySelector("dialog[open]")&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){pintarLuego=false;pintar()}},50));
 
 /* ---------------- Inicio ---------------- */
+/* ---------------- Instalar como app ---------------- */
+let avisoInstalar=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();avisoInstalar=e;$("instalar").hidden=false});
+window.addEventListener("appinstalled",()=>{avisoInstalar=null;$("instalar").hidden=true;toast("¡Chelito quedó instalada!")});
+$("instalar").addEventListener("click",async()=>{if(!avisoInstalar)return;avisoInstalar.prompt();try{await avisoInstalar.userChoice}catch(e){}avisoInstalar=null;$("instalar").hidden=true});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+
 TAB=localStorage.getItem(LS.tab)||"guia";
 if(location.hash==="#guia")TAB="guia";
 if(MODO==="demo")cargarDemo();else iniciarFirebase();

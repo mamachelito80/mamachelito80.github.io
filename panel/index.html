@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3a0c1d">
+<title>Chelito · Panel organizador de eventos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235a1830'/%3E%3Cpath d='M28 34h44M28 50h44M28 66h28' stroke='%23e2c27c' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Great+Vibes&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* Panel organizador: misma papelería que la invitación (vino, marfil, dorado), pensado para usarse en el celular. */
+:root{color-scheme:light;--wine:#5a1830;--wine2:#3a0c1d;--gold:#c9a45c;--gold2:#ead3a0;--goldd:#7d5a1f;
+--bg:#fbf5ea;--card:#fffdf8;--ink:#2a0a16;--soft:#6a3a4c;--line:#d6b779;--alt:#f3e7d4;
+--ok:#2f6b3c;--okbg:#e3f0e2;--no:#8a2b2b;--nobg:#f6e0dc;--wait:#7d5a1f;--waitbg:#f7ecd2}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Nunito Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;line-height:1.1;margin:0;color:var(--wine)}
+h2{font-size:32px}h3{font-size:24px}
+a{color:var(--wine)}
+button,.btn{font:700 16px/1 "Nunito Sans",sans-serif;min-height:46px;padding:0 18px;border-radius:999px;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center;white-space:nowrap}
+.btn-p{background:var(--wine);color:#f6ead8;box-shadow:inset 0 0 0 1px var(--gold)}
+.btn-g{background:linear-gradient(180deg,#ecd49c,#c9a45c);color:var(--wine2)}
+.btn-o{background:var(--card);color:var(--wine);border:1.5px solid #b8914a}
+.btn-w{background:#1f8a4c;color:#fff}
+.btn-s{min-height:38px;padding:0 14px;font-size:14px}
+.btn-x{background:transparent;color:var(--no);border:1.5px solid #c99}
+button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+input,textarea,select{width:100%;font:17px "Nunito Sans",sans-serif;padding:11px 13px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+textarea{resize:vertical}
+label{display:block;font-weight:700;color:var(--wine);margin:0 0 4px;font-size:15px}
+.hint{color:var(--soft);font-size:14px;margin:4px 0 0}
+
+/* Encabezado */
+header{background:radial-gradient(ellipse at 30% 0%,#7a2342,#3a0c1d 70%,#22060e);color:#f6ead8;position:sticky;top:0;z-index:20;box-shadow:0 4px 18px rgba(42,10,22,.25)}
+.top{max-width:980px;margin:0 auto;padding:10px 16px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;flex:1 1 auto}
+.brand svg{width:34px;height:34px;color:var(--gold2);flex:none}
+.brand b{font:400 34px/1 "Great Vibes",cursive;color:var(--gold2);display:block}
+.brand small{font-size:12px;color:#e6cfc0;letter-spacing:.06em;text-transform:uppercase}
+.evsel{display:flex;gap:8px;align-items:center;flex:1 1 260px}
+.evsel select{background:#4a1026;color:#fbeedd;border-color:#9a7535;font-weight:700}
+.sync{font-size:13px;color:#e6cfc0;white-space:nowrap}
+.sync.err{color:#ffb4a8}
+nav.tabs{max-width:980px;margin:0 auto;display:flex;gap:4px;padding:8px 10px 0;overflow-x:auto;scrollbar-width:none}
+nav.tabs button{background:transparent;color:#e6cfc0;border-radius:12px 12px 0 0;min-height:48px;padding:0 16px;font-size:16px;flex:1 0 auto}
+nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--wine)}
+nav.tabs button .n{display:block;font:500 italic 13px "Cormorant Garamond",serif;opacity:.8}
+
+main{max-width:980px;margin:0 auto;padding:18px 14px 90px}
+.banner{background:var(--waitbg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.banner p{margin:0;flex:1 1 280px}
+.sec{margin:0 0 26px}
+.sechead{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.sechead p{margin:2px 0 0;color:var(--soft);font-size:15px}
+.card{background:var(--card);border:1.5px solid #b8914a;border-radius:8px;box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 4px var(--line),0 6px 20px rgba(90,24,48,.07);padding:16px}
+.jump{display:flex;gap:8px;overflow-x:auto;margin:0 0 18px;padding-bottom:4px;scrollbar-width:thin}
+.jump a{flex:none;background:var(--alt);border:1px solid var(--line);border-radius:999px;padding:8px 14px;text-decoration:none;font-weight:700;font-size:14px}
+.phase{font:500 italic 20px "Cormorant Garamond",serif;color:var(--soft);margin:0 0 14px}
+
+/* Tarjetas de números */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:600 38px/1 "Cormorant Garamond",serif;color:var(--wine)}
+.kpi span{font-size:14px;color:var(--soft);font-weight:600}
+.kpi.ok b{color:var(--ok)}.kpi.no b{color:var(--no)}.kpi.wait b{color:var(--wait)}
+.bar{height:10px;border-radius:99px;background:var(--alt);overflow:hidden;margin:12px 0 4px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#c9a45c,#7d2944)}
+
+/* Listas */
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;align-items:center}
+.tools input[type=search]{flex:1 1 200px;width:auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;padding:0 12px;font-size:14px;background:var(--alt);color:var(--wine);border:1px solid var(--line)}
+.chip[aria-pressed=true]{background:var(--wine);color:#f6ead8;border-color:var(--wine)}
+.list{display:grid;gap:8px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+.row .who{font-weight:700;font-size:18px}
+.row .meta{font-size:14px;color:var(--soft);display:flex;gap:6px 12px;flex-wrap:wrap;margin-top:2px}
+.row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.row .quote{grid-column:1/-1;font-style:italic;color:var(--soft);font-size:15px;background:var(--bg);border-radius:6px;padding:6px 10px;margin:0}
+@media(max-width:620px){.row{grid-template-columns:1fr}.row .acts{justify-content:flex-start}}
+.row.done{opacity:.6}
+.row.done .who{text-decoration:line-through}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.b-ok{background:var(--okbg);color:var(--ok)}.b-no{background:var(--nobg);color:var(--no)}.b-wait{background:var(--waitbg);color:var(--wait)}.b-gold{background:#f3e3bb;color:#6b4c15}
+.empty{text-align:center;color:var(--soft);padding:22px;border:1.5px dashed var(--line);border-radius:10px;background:var(--card)}
+.check{width:28px;height:28px;accent-color:var(--wine);flex:none;margin:0}
+.rowl{display:flex;gap:12px;align-items:center}
+.note{background:var(--waitbg);border-left:4px solid var(--gold);padding:10px 12px;border-radius:6px;font-size:15px;margin:10px 0}
+
+/* Llegadas */
+.arr{grid-template-columns:1fr auto}
+.arr .big{min-height:54px;min-width:120px;font-size:17px}
+.arr.in{background:var(--okbg);border-color:#8fbf93}
+.step{display:inline-flex;align-items:center;gap:6px}
+.step button{min-height:38px;width:38px;padding:0;background:var(--alt);color:var(--wine);border:1px solid var(--line);font-size:20px}
+.step output{min-width:24px;text-align:center;font-weight:700}
+
+/* Mesas */
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.table h3{font-size:22px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.table ul{list-style:none;margin:8px 0 10px;padding:0;font-size:15px}
+.table li{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px dotted var(--line)}
+.table .full{color:var(--no)}
+
+/* Libro y fotos */
+.book{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.leaf{background:linear-gradient(180deg,#fffdf8,#fbf3e3);border:1px solid var(--line);border-radius:8px;padding:16px 16px 12px;position:relative}
+.leaf p{font:500 20px/1.35 "Cormorant Garamond",serif;margin:0 0 10px;white-space:pre-wrap}
+.leaf .by{font-family:"Great Vibes",cursive;font-size:26px;color:var(--wine);line-height:1}
+.leaf.off{opacity:.45}
+.leaf .src{font-size:12px;color:var(--soft)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.photos a{display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--alt);border:1px solid var(--line);position:relative}
+.photos img{width:100%;height:100%;object-fit:cover}
+.pwrap span{bottom:44px!important}
+.photos span{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(42,10,22,.8));color:#fff;font-size:13px;padding:14px 8px 6px}
+
+/* Editor de la invitación */
+.gedit{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.gedit figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px}
+.gedit .im{aspect-ratio:3/4;border-radius:6px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#7a2342,#2a0814);display:grid;place-items:center;color:#e6cfc0;font-size:13px;text-align:center}
+.gedit .im img{width:100%;height:100%;object-fit:cover}
+.gedit figcaption{font-weight:700;font-size:14px;text-align:center}
+.gedit .chips{justify-content:center}
+.gedit .chips button{min-height:34px;padding:0 10px;font-size:13px}
+.thumb{width:64px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:none}
+.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.secs label{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;color:var(--ink);font-weight:600}
+.colors{display:grid;gap:8px}
+.colors .c{display:flex;gap:8px;align-items:center}
+.colors input[type=color]{width:56px;height:46px;padding:2px;flex:none}
+.tx{white-space:pre-wrap}
+.changed{border-left:4px solid var(--gold)}
+.pwrap{position:relative}
+.pwrap button{position:absolute;left:6px;right:6px;bottom:6px;min-height:32px;font-size:12px;padding:0 8px;white-space:normal}
+/* Guía */
+.guide h3{margin:18px 0 8px}
+.guide ol,.guide ul{padding-left:22px;margin:6px 0 12px}
+.guide li{margin:6px 0}
+.guide .card{margin:0 0 16px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.flow div{background:var(--alt);border-radius:8px;padding:10px;text-align:center;font-weight:600;font-size:15px}
+.flow b{display:block;font:600 26px "Cormorant Garamond",serif;color:var(--wine)}
+details{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px 14px;margin:8px 0}
+summary{font-weight:700;cursor:pointer;color:var(--wine)}
+code,kbd{background:var(--alt);padding:1px 6px;border-radius:4px;font-size:15px}
+pre{background:#2a0a16;color:#f6ead8;padding:12px;border-radius:8px;overflow:auto;max-height:240px;font-size:12px}
+
+/* Diálogo */
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(42,10,22,.55)}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog .dacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px}
+dialog .dacts .sp{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:var(--wine2);color:#f6ead8;padding:12px 18px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:transform .3s;z-index:60;max-width:92vw;border:1px solid var(--gold)}
+#toast.on{transform:translate(-50%,0)}
+.fab{position:fixed;right:16px;bottom:16px;z-index:15;box-shadow:0 8px 20px rgba(42,10,22,.35)}
+
+/* Impresión */
+#print{display:none}
+@media print{
+  body>*:not(#print){display:none!important}
+  #print{display:block;color:#2a0a16;font-family:"Cormorant Garamond",serif}
+  #print h1{text-align:center;font-size:40px;margin:0 0 4px}
+  #print .s{text-align:center;font:italic 18px "Cormorant Garamond",serif;margin:0 0 24px}
+  #print .pm{break-inside:avoid;border-top:1px solid #c9a45c;padding:14px 0}
+  #print .pm p{font-size:20px;margin:0 0 6px;white-space:pre-wrap}
+  #print .pm b{font-family:"Great Vibes",cursive;font-weight:400;font-size:26px;color:#5a1830}
+  #print table{width:100%;border-collapse:collapse;font:14px "Nunito Sans",sans-serif}
+  #print td,#print th{border:1px solid #c9a45c;padding:6px;text-align:left}
+  #print .mesa{break-inside:avoid;margin:0 0 16px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="lrose" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+<path d="M50 44c-4-2-8 2-6 6 2 5 10 5 13 0 3-6-2-13-9-13-9 0-15 8-13 17 2 10 14 14 23 9 8-5 10-16 4-24"/>
+<path d="M36 34c-9 4-12 16-6 26 6 9 20 12 30 6 9-6 13-17 9-27"/><path d="M30 44c-6 12 0 26 14 30 13 4 26-3 29-16"/>
+<path d="M50 74c0 9-2 16-7 24"/><path d="M47 86c-9-5-18-3-22 3 8 4 16 3 22-3"/></g></symbol>
+<symbol id="wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.3z"/></symbol>
+</defs></svg>
+
+<header>
+  <div class="top">
+    <div class="brand"><svg aria-hidden="true"><use href="#lrose"/></svg><div><b>Chelito</b><small id="hTitle">Panel organizador</small></div></div>
+    <div class="evsel"><label for="evPick" class="sr" style="position:absolute;left:-9999px">Evento</label><select id="evPick" aria-label="Elegir evento"></select></div>
+    <span class="sync" id="sync" role="status"></span>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Secciones">
+    <button role="tab" data-tab="antes">Antes<span class="n">invitados y pendientes</span></button>
+    <button role="tab" data-tab="durante">Durante<span class="n">llegadas y mesas</span></button>
+    <button role="tab" data-tab="despues">Después<span class="n">mensajes, fotos y gracias</span></button>
+    <button role="tab" data-tab="invitacion">Invitación<span class="n">textos, fotos y video</span></button>
+    <button role="tab" data-tab="evento">Evento<span class="n">datos y conexión</span></button>
+    <button role="tab" data-tab="guia">Guía<span class="n">cómo se usa</span></button>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print"></div>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script>
+"use strict";
+/* =====================================================================
+   Panel organizador de eventos
+   - Conectado a Google: lee y guarda en la hoja de Google del organizador.
+   - Sin conexión: "modo de prueba" con datos de ejemplo guardados en este dispositivo.
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const uid=()=>Math.random().toString(36).slice(2,8);
+const plural=(n,a,b)=>n+" "+(n===1?a:b);
+const fmtDate=iso=>{if(!iso)return"";const d=new Date(iso);if(isNaN(d))return iso;return d.toLocaleDateString("es-MX",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})};
+const fmtDay=s=>{if(!s)return"";const d=new Date(s+"T12:00:00");return isNaN(d)?s:d.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"})};
+const phone=t=>{let d=String(t||"").replace(/\D/g,"");if(d.length===10)d="52"+d;return d};
+const waLink=(tel,msg)=>"https://wa.me/"+phone(tel)+"?text="+encodeURIComponent(msg);
+function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),3200)}
+async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok||"Copiado")}catch(e){prompt("Copia este texto:",t)}}
+
+/* ---------------- Datos ---------------- */
+const LS={con:"panelEventos.conexion",demo:"panelEventos.demo",ev:"panelEventos.evento",tab:"panelEventos.tab"};
+let CON=null;            // {url, clave} cuando hay conexión con Google
+let S={version:0,eventos:[],datos:{}};   // estado del panel
+let R={respuestas:[],mensajes:[],fotos:[],carpetaFotos:"",hojaUrl:""}; // lo que llega de la invitación
+let EV=null;             // evento actual
+let TAB="antes";
+const UI={filtro:"todos",buscar:"",buscarLleg:"",soloConf:true};
+
+const PLANT={
+  invitar:"Hola {nombre} 🌹 Con mucho cariño te invitamos a celebrar {evento}. Abre tu invitación aquí y confírmanos tu asistencia, por favor:\n{enlace}",
+  recordar:"Hola {nombre}, ¿ya pudiste ver la invitación para {evento}? Nos ayudas mucho si nos confirmas aquí:\n{enlace}\n¡Gracias!",
+  gracias:"Querido(a) {nombre}: gracias de todo corazón por acompañarnos en {evento}. Tu cariño hizo ese día inolvidable. Con amor, la familia."
+};
+const SUGERIDOS=["Apartar el salón","Confirmar la misa en el templo","Comida o banquete","Pastel","Música (mariachi, grupo o bocinas)","Flores y decoración","Mesas, sillas y mantelería","Fotógrafo o quien tome fotos","Recuerdos para los invitados","Mandar las invitaciones por WhatsApp","Hacer el acomodo de mesas","Ropa y arreglo de la festejada"];
+
+function D(){ // datos del evento actual
+  if(!EV)return null;
+  const d=S.datos[EV.id]||(S.datos[EV.id]={});
+  d.invitados=d.invitados||[];d.pendientes=d.pendientes||[];d.mesas=d.mesas||[];
+  d.llegadas=d.llegadas||{};d.gracias=d.gracias||{};d.ocultos=d.ocultos||{};d.plantillas=d.plantillas||{};
+  return d;
+}
+const plantilla=k=>(D().plantillas[k]||PLANT[k]);
+function rellenar(t,g){return t.replaceAll("{nombre}",(g.nombre||"").split(/\s+y\s+|,/)[0].trim()||g.nombre).replaceAll("{evento}",EV.titulo||EV.nombre).replaceAll("{enlace}",linkFor(g))}
+function linkFor(g){const base=(EV.enlace||"").trim();if(!base)return"";const u=base+(base.includes("?")?"&":"?");
+  const q=["e="+encodeURIComponent(EV.id)];if(g&&g.id)q.push("i="+g.id,"n="+encodeURIComponent(g.nombre),"p="+(g.pases||1));return u+q.join("&")}
+
+/* Columnas de las hojas (en el mismo orden que el código de Google) */
+const rsv=r=>({fila:r.fila,marca:r[0],fecha:r[0],evento:r[1],gid:r[2],nombre:r[3],asiste:r[4]==="No"?"no":"si",personas:parseInt(r[5],10)||0,alergias:r[6],tel:r[7],mensaje:r[8]});
+const msj=r=>({fila:r.fila,marca:r[0],fecha:r[0],evento:r[1],nombre:r[2],mensaje:r[3]});
+const fto=r=>({fila:r.fila,marca:r[0],fecha:r[0],evento:r[1],nombre:r[2],id:r[3],url:r[4],coment:r[5]});
+const respuestas=()=>R.respuestas.map(rsv).filter(x=>x.evento===EV.id);
+const mensajes=()=>R.mensajes.map(msj).filter(x=>x.evento===EV.id);
+const fotos=()=>R.fotos.map(fto).filter(x=>x.evento===EV.id);
+
+/* Relaciona cada invitado de la lista con su respuesta (por enlace personal o por nombre) */
+function cruzar(){
+  const inv=D().invitados,res=respuestas(),usado=new Set(),out=new Map();
+  const byId=new Map(inv.map(g=>[g.id,g]));
+  res.slice().sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))).forEach(r=>{
+    let g=r.gid&&byId.get(r.gid);
+    if(!g){const n=norm(r.nombre);g=inv.find(x=>norm(x.nombre)===n)||inv.find(x=>(x.alias||[]).includes(r.fila+"|"+r.nombre))}
+    if(g){out.set(g.id,r);usado.add(r)}
+  });
+  return{por:out,sueltas:res.filter(r=>!usado.has(r))};
+}
+function estado(g,X){const r=X.por.get(g.id);if(!r)return{k:"wait",t:"Sin respuesta",n:0,r:null};return r.asiste==="si"?{k:"ok",t:"Confirmó",n:r.personas,r}:{k:"no",t:"No asistirá",n:0,r}}
+
+/* ---------------- Conexión con Google ---------------- */
+async function api(obj){
+  const r=await fetch(CON.url,{method:"POST",body:JSON.stringify(Object.assign({clave:CON.clave},obj))});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r.json();
+}
+function setSync(t,err){const s=$("sync");s.textContent=t;s.classList.toggle("err",!!err)}
+
+async function cargar(silencio){
+  if(!CON){cargarDemo();return true}
+  if(!silencio)setSync("Cargando…");
+  try{
+    const j=await api({accion:"datos"});
+    if(!j.ok){setSync(j.error==="clave"?"Clave incorrecta":j.error==="clave-sin-cambiar"?"Falta poner tu clave en el código":"Error: "+j.error,true);return false}
+    if(!pendiente){S=j.estado||S;S.eventos=S.eventos||[];S.datos=S.datos||{}}
+    R={respuestas:j.respuestas||[],mensajes:j.mensajes||[],fotos:j.fotos||[],carpetaFotos:j.carpetaFotos,hojaUrl:j.hojaUrl};
+    setSync("Actualizado "+new Date().toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"}));
+    return true;
+  }catch(e){setSync("Sin conexión",true);return false}
+}
+let pendiente=null,guardando=false;
+function guardar(){ // se llama después de cada cambio
+  if(!CON){localStorage.setItem(LS.demo,JSON.stringify({S,R}));return}
+  clearTimeout(pendiente);setSync("Guardando…");
+  pendiente=setTimeout(enviar,700);
+}
+async function enviar(){
+  if(guardando){pendiente=setTimeout(enviar,500);return}
+  guardando=true;
+  try{
+    const j=await api({accion:"guardar",estado:S,base:S.version||0});
+    if(j.ok){S.version=j.version;setSync("Guardado ✓");pendiente=null}
+    else if(j.error==="conflicto"){S=j.estado;pendiente=null;toast("Otra persona hizo cambios al mismo tiempo. Se cargó lo más reciente; revisa tu último cambio.");pintar();setSync("Actualizado")}
+    else{setSync("No se guardó: "+j.error,true);pendiente=setTimeout(enviar,8000)}
+  }catch(e){setSync("Sin conexión, reintentando…",true);pendiente=setTimeout(enviar,8000)}
+  guardando=false;
+}
+function cambio(){guardar();pintar()}
+
+/* ---------------- Modo de prueba ---------------- */
+function cargarDemo(){
+  const g=localStorage.getItem(LS.demo);
+  if(g){try{const o=JSON.parse(g);S=o.S;R=o.R;return}catch(e){}}
+  const now=Date.now(),t=m=>new Date(now-m*3600e3).toISOString();
+  const inv=[["Familia López Hernández","7821234567",4,"Amigos"],["Tía Rosa y Gerardo","7829876543",2,"Familia"],["Ana Sánchez (nieta)","7821112233",1,"Nietos"],["Familia Martínez","7824445566",5,"Vecinos"],["Padre Juan","",1,"Iglesia"],["Primos de San Luis","4441234567",6,"Familia"],["Comadre Lupita","7827778899",2,"Amigos"],["Familia Pérez Cruz","7825556677",3,"Familia"]]
+    .map(([nombre,tel,pases,grupo])=>({id:uid(),nombre,tel,pases,grupo,nota:"",mesa:""}));
+  const mesas=[{id:uid(),nombre:"Mesa de honor",lugares:10},{id:uid(),nombre:"Mesa 2",lugares:10},{id:uid(),nombre:"Mesa 3",lugares:8}];
+  inv[1].mesa=mesas[0].id;inv[2].mesa=mesas[0].id;inv[0].mesa=mesas[1].id;
+  S={version:0,eventos:[{id:"chelo80",nombre:"80 años de Mamá Chelo",titulo:"los 80 años de Mamá Chelo",festejada:"Mamá Chelo",fecha:"2027-01-02",hora:"6:00 p. m.",lugar:"Pánuco, Veracruz",enlace:"https://mamachelito80.github.io/"}],
+    datos:{chelo80:{invitados:inv,mesas,llegadas:{},gracias:{},ocultos:{},plantillas:{},
+      pendientes:SUGERIDOS.slice(0,7).map((texto,i)=>({id:uid(),texto,quien:["Erik","Patricia","Leobardo","","Porfirio","",""][i],fecha:i<3?"2026-12-20":"",hecho:i<2}))}}};
+  const row=(a)=>Object.assign({},a);let f=2;
+  R={respuestas:[
+      row({0:t(30),1:"chelo80",2:inv[0].id,3:"Familia López Hernández",4:"Sí",5:4,6:"Un niño alérgico al cacahuate",7:"7821234567",8:"¡Felicidades, Mamá Chelo! Gracias por tanto amor.",fila:f++}),
+      row({0:t(20),1:"chelo80",2:inv[1].id,3:"Tía Rosa y Gerardo",4:"Sí",5:2,6:"Gerardo usa silla de ruedas",7:"",8:"Que Dios te bendiga, hermana querida.",fila:f++}),
+      row({0:t(12),1:"chelo80",2:inv[3].id,3:"Familia Martínez",4:"No",5:0,6:"",7:"",8:"Te tendremos en nuestras oraciones.",fila:f++}),
+      row({0:t(5),1:"chelo80",2:"",3:"Ana Sánchez",4:"Sí",5:1,6:"Vegetariana",7:"",8:"Eres el corazón de nuestra familia, abuelita.",fila:f++}),
+      row({0:t(2),1:"chelo80",2:"",3:"Marco Antonio Ruiz",4:"Sí",5:2,6:"",7:"7820001122",8:"",fila:f++})],
+    mensajes:[row({0:t(8),1:"chelo80",2:"Tu nieto Diego",3:"Abuelita, gracias por tus tortillas, tus consejos y tus oraciones. Te quiero mucho.",fila:2}),
+      row({0:t(3),1:"chelo80",2:"Las comadres de la parroquia",3:"Que la Virgen te siga cuidando muchos años más, Chelito.",fila:3})],
+    fotos:[],carpetaFotos:"",hojaUrl:""};
+  localStorage.setItem(LS.demo,JSON.stringify({S,R}));
+}
+
+/* ---------------- Diálogo de formulario ---------------- */
+function formDlg(titulo,campos,val,onOk,extra){
+  const f=$("dlgForm");val=val||{};
+  f.innerHTML=`<h2>${esc(titulo)}</h2>`+campos.map(c=>{
+    const v=val[c.k]!=null?val[c.k]:(c.def!=null?c.def:"");const id="f_"+c.k;
+    const inp=c.type==="textarea"?`<textarea id="${id}" rows="${c.rows||4}" placeholder="${esc(c.ph||"")}">${esc(v)}</textarea>`
+      :c.type==="select"?`<select id="${id}">${c.opts.map(([a,b])=>`<option value="${esc(a)}"${String(a)===String(v)?" selected":""}>${esc(b)}</option>`).join("")}</select>`
+      :`<input id="${id}" type="${c.type||"text"}" value="${esc(v)}" placeholder="${esc(c.ph||"")}"${c.type==="number"?' inputmode="numeric" min="0"':""}${c.req?" required":""}${c.ro?" readonly":""}>`;
+    return`<div${c.half?' class="half"':""}><label for="${id}">${esc(c.label)}</label>${inp}${c.hint?`<p class="hint">${c.hint}</p>`:""}</div>`}).join("")
+    +`<div class="dacts">${extra&&extra.borrar?`<button type="button" class="btn-x" id="dDel">Borrar</button><span class="sp"></span>`:""}<button value="cancel" class="btn-o" formnovalidate>Cancelar</button><button value="ok" class="btn-p" id="dOk">${esc(extra&&extra.ok||"Guardar")}</button></div>`;
+  const dlg=$("dlg");
+  f.onsubmit=e=>{if(e.submitter&&e.submitter.value==="ok"){const o={};campos.forEach(c=>{const el=$("f_"+c.k);o[c.k]=c.type==="number"?Math.max(0,parseInt(el.value,10)||0):el.value.trim()});
+    if(campos.some(c=>c.req&&!o[c.k])){e.preventDefault();toast("Llena los campos obligatorios");return}onOk(o)}};
+  if(extra&&extra.borrar)$("dDel").onclick=()=>{if(confirm(extra.borrarTxt||"¿Seguro que quieres borrarlo?")){dlg.close();extra.borrar()}};
+  dlg.showModal();const first=f.querySelector("input:not([readonly]),textarea,select");if(first)first.focus();
+}
+
+/* ---------------- Pintado general ---------------- */
+function pintarEventos(){
+  const sel=$("evPick");
+  sel.innerHTML=S.eventos.map(e=>`<option value="${esc(e.id)}">${esc(e.nombre)}${e.fecha?" · "+esc(e.fecha.split("-").reverse().join("/")):""}</option>`).join("")+`<option value="__nuevo">+ Crear otro evento…</option>`;
+  if(EV)sel.value=EV.id;
+  $("hTitle").textContent="Panel organizador";
+}
+function pintar(){
+  EV=S.eventos.find(e=>e.id===(EV&&EV.id))||S.eventos.find(e=>e.id===localStorage.getItem(LS.ev))||S.eventos[0]||null;
+  pintarEventos();
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===TAB));
+  const m=$("main");
+  const y=window.scrollY;
+  let h="";
+  if(!CON)h+=`<div class="banner"><p><b>Modo de prueba.</b> Estás viendo datos de ejemplo guardados solo en este dispositivo. Para recibir las respuestas reales de tu invitación, conecta tu hoja de Google (te explicamos en la Guía).</p><button class="btn-p btn-s" data-act="conectar">Conectar Google</button><button class="btn-o btn-s" data-go="guia">Ver la guía</button></div>`;
+  if(!EV&&TAB!=="guia")h+=`<div class="empty"><h2>Aún no tienes eventos</h2><p>Crea tu primer evento para empezar a organizar.</p><button class="btn-p" data-act="nuevoEvento">Crear evento</button></div>`;
+  else h+=({antes:vAntes,durante:vDurante,despues:vDespues,invitacion:vInvitacion,evento:vEvento,guia:vGuia})[TAB]();
+  m.innerHTML=h;
+  window.scrollTo(0,y);
+}
+
+/* ---------------- ANTES ---------------- */
+function vAntes(){
+  const d=D(),X=cruzar(),inv=d.invitados;
+  let conf=0,pers=0,no=0,wait=0;inv.forEach(g=>{const s=estado(g,X);if(s.k==="ok"){conf++;pers+=s.n}else if(s.k==="no")no++;else wait++});
+  X.sueltas.forEach(r=>{if(r.asiste==="si")pers+=r.personas});
+  const pases=inv.reduce((a,g)=>a+(+g.pases||1),0);
+  const resp=inv.length?Math.round((inv.length-wait)/inv.length*100):0;
+  const ale=[...X.por.values(),...X.sueltas].filter(r=>r.alergias&&r.asiste==="si");
+  const pend=d.pendientes,hechos=pend.filter(p=>p.hecho).length;
+  // lista de invitados filtrada
+  const q=norm(UI.buscar);
+  const filas=inv.map(g=>({g,s:estado(g,X)})).filter(({g,s})=>(UI.filtro==="todos"||UI.filtro===s.k)&&(!q||norm(g.nombre+" "+g.grupo+" "+g.tel).includes(q)))
+    .sort((a,b)=>a.g.nombre.localeCompare(b.g.nombre,"es"));
+  const chip=(k,t,n)=>`<button class="chip" data-filtro="${k}" aria-pressed="${UI.filtro===k}">${t} (${n})</button>`;
+  return`<p class="phase">Antes del evento: sabe quién viene y que no se te pase nada.</p>
+  <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a><a href="#s-ale">Alergias y necesidades</a><a href="#s-pen">Pendientes</a></div>
+
+  <section class="sec" id="s-res"><div class="sechead"><div><h2>Resumen</h2><p>${esc(EV.fecha?fmtDay(EV.fecha):"")}${EV.lugar?" · "+esc(EV.lugar):""}</p></div><button class="btn-o btn-s" data-act="recargar">↻ Actualizar respuestas</button></div>
+    <div class="kpis">
+      <div class="kpi ok"><b>${pers}</b><span>personas confirmadas</span></div>
+      <div class="kpi"><b>${inv.length}</b><span>invitaciones en tu lista (${plural(pases,"lugar","lugares")})</span></div>
+      <div class="kpi wait"><b>${wait}</b><span>sin responder</span></div>
+      <div class="kpi no"><b>${no}</b><span>no asistirán</span></div>
+      <div class="kpi"><b>${mensajes().length+[...X.por.values(),...X.sueltas].filter(r=>r.mensaje).length}</b><span>mensajes para el libro</span></div>
+    </div>
+    <div class="bar" aria-hidden="true"><i style="width:${resp}%"></i></div><p class="hint">Ya respondió el ${resp}% de tu lista.</p>
+  </section>
+
+  <section class="sec" id="s-inv"><div class="sechead"><div><h2>Invitados</h2><p>Manda a cada quien su invitación personal: así su respuesta llega con su nombre.</p></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="nuevoInv">+ Agregar invitado</button><button class="btn-o btn-s" data-act="pegarLista">Pegar una lista</button></div></div>
+    ${X.sueltas.length?`<div class="card" style="margin-bottom:12px;border-color:#c9a45c"><h3>Respuestas de personas que no están en tu lista (${X.sueltas.length})</h3><p class="hint" style="margin-bottom:10px">Llegaron con el enlace general. Agrégalas a tu lista o júntalas con un invitado que ya tengas.</p><div class="list">${X.sueltas.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta">${r.asiste==="si"?`<span class="badge b-ok">Confirmó · ${plural(r.personas,"persona","personas")}</span>`:`<span class="badge b-no">No asistirá</span>`}<span>${fmtDate(r.fecha)}</span>${r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}</div></div><div class="acts"><button class="btn-p btn-s" data-act="adoptar" data-fila="${r.fila}">Agregar a la lista</button><button class="btn-o btn-s" data-act="juntar" data-fila="${r.fila}">Es de alguien de mi lista</button><button class="btn-x btn-s" data-act="borrarResp" data-fila="${r.fila}" aria-label="Borrar respuesta de ${esc(r.nombre)}">Borrar</button></div>${r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`).join("")}</div></div>`:""}
+    <div class="tools"><input type="search" id="buscar" placeholder="Buscar invitado…" value="${esc(UI.buscar)}" aria-label="Buscar invitado">
+      <div class="chips">${chip("todos","Todos",inv.length)}${chip("ok","Confirmados",conf)}${chip("wait","Sin respuesta",wait)}${chip("no","No vienen",no)}</div></div>
+    ${wait&&UI.filtro==="wait"?`<div class="note">Toca <b>Recordar</b> en cada invitado para mandarle un recordatorio por WhatsApp ya escrito, con su enlace.</div>`:""}
+    <div class="list">${filas.length?filas.map(({g,s})=>{const r=s.r;return`<div class="row">
+      <div><div class="who">${esc(g.nombre)}</div><div class="meta"><span class="badge b-${s.k}">${s.t}${s.k==="ok"?" · "+plural(s.n,"persona","personas"):""}</span><span>${plural(+g.pases||1,"pase","pases")}</span>${g.grupo?`<span>${esc(g.grupo)}</span>`:""}${g.tel?`<span>📱 ${esc(g.tel)}</span>`:""}${r&&r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}${g.nota?`<span>📝 ${esc(g.nota)}</span>`:""}</div></div>
+      <div class="acts">${g.tel&&EV.enlace?`<a class="btn btn-w btn-s" target="_blank" rel="noopener" href="${esc(waLink(g.tel,rellenar(plantilla(s.k==="wait"&&g.enviada?"recordar":"invitar"),g)))}" data-act="marcarEnviada" data-id="${g.id}"><svg width="18" height="18"><use href="#wa"/></svg>${s.k==="wait"&&g.enviada?"Recordar":s.k==="wait"?"Invitar":"WhatsApp"}</a>`:""}
+        <button class="btn-o btn-s" data-act="copiarLink" data-id="${g.id}">Copiar enlace</button><button class="btn-o btn-s" data-act="editInv" data-id="${g.id}">Editar</button></div>
+      ${r&&r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`}).join(""):`<div class="empty">${inv.length?"Nadie coincide con tu búsqueda.":"Tu lista está vacía. Toca <b>+ Agregar invitado</b> o <b>Pegar una lista</b>."}</div>`}</div>
+  </section>
+
+  <section class="sec" id="s-ale"><div class="sechead"><div><h2>Alergias y necesidades especiales</h2><p>Para avisar a la cocina y preparar lugares cómodos.</p></div></div>
+    <div class="list">${ale.length?ale.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta"><span>⚠ ${esc(r.alergias)}</span></div></div></div>`).join(""):`<div class="empty">Nadie ha indicado alergias o necesidades especiales.</div>`}</div>
+  </section>
+
+  <section class="sec" id="s-pen"><div class="sechead"><div><h2>Pendientes del evento</h2><p>${hechos} de ${pend.length} listos. Anota quién se encarga de cada cosa.</p></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="nuevoPen">+ Agregar pendiente</button>${pend.length<3?`<button class="btn-o btn-s" data-act="sugeridos">Usar lista sugerida</button>`:""}</div></div>
+    ${pend.length?`<div class="bar" aria-hidden="true"><i style="width:${Math.round(hechos/pend.length*100)}%"></i></div>`:""}
+    <div class="list">${pend.length?pend.slice().sort((a,b)=>a.hecho-b.hecho||String(a.fecha||"9").localeCompare(String(b.fecha||"9"))).map(p=>`<div class="row${p.hecho?" done":""}"><div class="rowl"><input type="checkbox" class="check" data-act="togglePen" data-id="${p.id}" ${p.hecho?"checked":""} aria-label="Marcar ${esc(p.texto)} como listo"><div><div class="who">${esc(p.texto)}</div><div class="meta">${p.quien?`<span>👤 ${esc(p.quien)}</span>`:`<span>Sin responsable</span>`}${p.fecha?`<span>📅 ${esc(fmtDay(p.fecha))}</span>`:""}${p.nota?`<span>📝 ${esc(p.nota)}</span>`:""}</div></div></div><div class="acts"><button class="btn-o btn-s" data-act="editPen" data-id="${p.id}">Editar</button></div></div>`).join(""):`<div class="empty">Sin pendientes. Toca <b>Usar lista sugerida</b> para empezar con lo típico de una fiesta.</div>`}</div>
+  </section>`;
+}
+
+/* ---------------- DURANTE ---------------- */
+function vDurante(){
+  const d=D(),X=cruzar(),inv=d.invitados;
+  const esperadas=inv.reduce((a,g)=>{const s=estado(g,X);return a+(s.k==="ok"?s.n:0)},0);
+  const llegaron=Object.values(d.llegadas).reduce((a,n)=>a+(+n||0),0);
+  const fam=Object.keys(d.llegadas).length;
+  const q=norm(UI.buscarLleg);
+  const lista=inv.map(g=>({g,s:estado(g,X)})).filter(({g,s})=>(!UI.soloConf||s.k==="ok"||d.llegadas[g.id]||g.extra)&&(!q||norm(g.nombre).includes(q)))
+    .sort((a,b)=>(!!d.llegadas[a.g.id])-(!!d.llegadas[b.g.id])||a.g.nombre.localeCompare(b.g.nombre,"es"));
+  const mesas=d.mesas,ocup=id=>inv.filter(g=>g.mesa===id).reduce((a,g)=>a+personasDe(g,X),0);
+  const sinMesa=inv.filter(g=>!g.mesa&&estado(g,X).k!=="no").sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
+  return`<p class="phase">Durante el evento: recibe a tus invitados y acomódalos.</p>
+  <div class="jump"><a href="#s-lle">Llegadas</a><a href="#s-mes">Mesas</a></div>
+  <section class="sec" id="s-lle"><div class="sechead"><div><h2>Llegadas</h2><p>Quien esté en la entrada toca <b>Llegó</b> al recibir a cada familia.</p></div><button class="btn-o btn-s" data-act="llegoExtra">+ Llegó alguien que no estaba en la lista</button></div>
+    <div class="kpis"><div class="kpi ok"><b>${llegaron}</b><span>personas han llegado</span></div><div class="kpi"><b>${esperadas}</b><span>personas confirmadas</span></div><div class="kpi wait"><b>${Math.max(0,esperadas-llegaron)}</b><span>faltan por llegar</span></div><div class="kpi"><b>${fam}</b><span>invitaciones registradas</span></div></div>
+    <div class="bar" aria-hidden="true"><i style="width:${esperadas?Math.min(100,Math.round(llegaron/esperadas*100)):0}%"></i></div>
+    <div class="tools" style="margin-top:12px"><input type="search" id="buscarLleg" placeholder="Buscar por nombre…" value="${esc(UI.buscarLleg)}" aria-label="Buscar invitado que llegó">
+      <label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:600;color:var(--ink)"><input type="checkbox" class="check" data-act="soloConf" ${UI.soloConf?"checked":""}> Solo confirmados</label></div>
+    <div class="list">${lista.length?lista.map(({g,s})=>{const n=d.llegadas[g.id];const mesa=mesas.find(m=>m.id===g.mesa);return`<div class="row arr${n?" in":""}">
+      <div><div class="who">${esc(g.nombre)}</div><div class="meta"><span class="badge b-${s.k}">${s.t}${s.k==="ok"?" · "+plural(s.n,"persona","personas"):""}</span>${mesa?`<span class="badge b-gold">🪑 ${esc(mesa.nombre)}</span>`:""}${s.r&&s.r.alergias?`<span>⚠ ${esc(s.r.alergias)}</span>`:""}${g.extra?`<span>Llegó sin estar en la lista</span>`:""}</div></div>
+      <div class="acts">${n?`<span class="step"><button data-act="lleg-" data-id="${g.id}" aria-label="Una persona menos">−</button><output>${n}</output><button data-act="lleg+" data-id="${g.id}" aria-label="Una persona más">+</button></span><button class="btn-o btn-s" data-act="noLlego" data-id="${g.id}">Deshacer</button>`:`<button class="btn-p big" data-act="llego" data-id="${g.id}">✓ Llegó</button>`}</div></div>`}).join(""):`<div class="empty">${inv.length?"No hay invitados con ese filtro.":"Agrega invitados en la sección Antes."}</div>`}</div>
+  </section>
+  <section class="sec" id="s-mes"><div class="sechead"><div><h2>Acomodo de mesas</h2><p>Crea tus mesas y asigna a cada invitado. Se cuentan las personas confirmadas.</p></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="nuevaMesa">+ Agregar mesa</button>${mesas.length?`<button class="btn-o btn-s" data-act="imprimirMesas">Imprimir acomodo</button>`:""}</div></div>
+    <div class="tables">${mesas.length?mesas.map(m=>{const o=ocup(m.id),gs=inv.filter(g=>g.mesa===m.id);return`<div class="card table"><h3>${esc(m.nombre)}<span class="hint ${o>m.lugares?"full":""}" style="margin:0">${o} de ${m.lugares}</span></h3>
+      <ul>${gs.length?gs.map(g=>`<li><span>${esc(g.nombre)} <small class="hint">(${personasDe(g,X)})</small></span><button class="btn-x btn-s" style="min-height:30px;padding:0 10px" data-act="quitarMesa" data-id="${g.id}" aria-label="Quitar a ${esc(g.nombre)} de la mesa">Quitar</button></li>`).join(""):`<li class="hint">Mesa vacía</li>`}</ul>
+      <button class="btn-o btn-s" data-act="editMesa" data-id="${m.id}">Editar mesa</button></div>`}).join(""):`<div class="empty">Aún no hay mesas. Toca <b>+ Agregar mesa</b>.</div>`}</div>
+    ${mesas.length?`<h3 style="margin:18px 0 8px">Invitados sin mesa (${sinMesa.length})</h3><div class="list">${sinMesa.length?sinMesa.map(g=>`<div class="row"><div><div class="who">${esc(g.nombre)}</div><div class="meta"><span>${plural(personasDe(g,X),"persona","personas")}</span><span class="badge b-${estado(g,X).k}">${estado(g,X).t}</span></div></div><div class="acts"><select data-act="asignar" data-id="${g.id}" aria-label="Elegir mesa para ${esc(g.nombre)}" style="min-width:170px"><option value="">Elegir mesa…</option>${mesas.map(m=>`<option value="${esc(m.id)}">${esc(m.nombre)} (${ocup(m.id)}/${m.lugares})</option>`).join("")}</select></div></div>`).join(""):`<div class="empty">¡Todos tienen mesa!</div>`}</div>`:""}
+  </section>`;
+}
+function personasDe(g,X){const s=estado(g,X);return s.k==="ok"?s.n:(+g.pases||1)}
+
+/* ---------------- DESPUÉS ---------------- */
+function librMensajes(){
+  const X=cruzar(),out=[];
+  [...X.por.values(),...X.sueltas].forEach(r=>{if(r.mensaje)out.push({key:"r"+r.fila,nombre:r.nombre,texto:r.mensaje,fecha:r.fecha,src:"Confirmación",hoja:"Respuestas",fila:r.fila,marca:r.marca})});
+  mensajes().forEach(m=>out.push({key:"m"+m.fila,nombre:m.nombre||"Anónimo",texto:m.mensaje,fecha:m.fecha,src:"Libro de mensajes",hoja:"Mensajes",fila:m.fila,marca:m.marca}));
+  return out.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+}
+function vDespues(){
+  const d=D(),X=cruzar(),libro=librMensajes(),fs=fotos();
+  const visibles=libro.filter(m=>!d.ocultos[m.key]).length;
+  // a quién agradecer: quien llegó, quien confirmó, y quien mandó mensaje o foto
+  const gente=[];const ya=new Set();
+  d.invitados.forEach(g=>{const s=estado(g,X);if(d.llegadas[g.id]||s.k==="ok"||(s.r&&s.r.mensaje)){gente.push({key:"g"+g.id,nombre:g.nombre,tel:g.tel||(s.r&&s.r.tel)||"",por:d.llegadas[g.id]?"Asistió":s.k==="ok"?"Confirmó":"Mandó mensaje",g});ya.add(norm(g.nombre))}});
+  X.sueltas.forEach(r=>{if(!ya.has(norm(r.nombre))&&(r.asiste==="si"||r.mensaje)){gente.push({key:"r"+norm(r.nombre),nombre:r.nombre,tel:r.tel,por:r.asiste==="si"?"Confirmó":"Mandó mensaje"});ya.add(norm(r.nombre))}});
+  mensajes().forEach(m=>{if(m.nombre&&!ya.has(norm(m.nombre))){gente.push({key:"m"+norm(m.nombre),nombre:m.nombre,tel:"",por:"Mandó mensaje"});ya.add(norm(m.nombre))}});
+  fs.forEach(f=>{if(f.nombre&&!ya.has(norm(f.nombre))){gente.push({key:"f"+norm(f.nombre),nombre:f.nombre,tel:"",por:"Compartió fotos"});ya.add(norm(f.nombre))}});
+  const agr=gente.filter(p=>d.gracias[p.key]).length;
+  const gx=p=>p.g||{nombre:p.nombre};
+  return`<p class="phase">Después del evento: guarda los recuerdos y agradece.</p>
+  <div class="jump"><a href="#s-lib">Libro de mensajes</a><a href="#s-fot">Fotos</a><a href="#s-gra">Agradecimientos</a></div>
+  <section class="sec" id="s-lib"><div class="sechead"><div><h2>Libro de mensajes</h2><p>${plural(libro.length,"mensaje","mensajes")} para ${esc(EV.festejada||"la festejada")}. Los que ocultes no salen al imprimir.</p></div>
+    ${libro.length?`<button class="btn-p btn-s" data-act="imprimirLibro">Imprimir o guardar en PDF (${visibles})</button>`:""}</div>
+    <div class="book">${libro.length?libro.map(m=>`<div class="leaf${d.ocultos[m.key]?" off":""}"><p>${esc(m.texto)}</p><div class="by">${esc(m.nombre)}</div><div class="src">${esc(m.src)} · ${fmtDate(m.fecha)}</div>
+      <div class="chips" style="margin-top:8px"><button class="btn-o btn-s" data-act="ocultar" data-key="${esc(m.key)}">${d.ocultos[m.key]?"Mostrar en el libro":"Ocultar del libro"}</button>${m.hoja==="Mensajes"?`<button class="btn-x btn-s" data-act="borrarMsg" data-fila="${m.fila}">Borrar</button>`:""}</div></div>`).join(""):`<div class="empty">Aún no hay mensajes. Llegan solos cuando los invitados escriben en la invitación.</div>`}</div>
+  </section>
+  <section class="sec" id="s-fot"><div class="sechead"><div><h2>Fotos de los invitados</h2><p>${plural(fs.length,"foto","fotos")}. Se guardan en tu Google Drive, en la carpeta «Fotos de invitados».</p></div>
+    ${R.carpetaFotos?`<a class="btn btn-o btn-s" href="${esc(R.carpetaFotos)}" target="_blank" rel="noopener">Abrir la carpeta para descargarlas</a>`:""}</div>
+    ${fs.length?`<p class="hint" style="margin:0 0 8px">Toca <b>Poner en Recuerdos</b> para que una foto aparezca en la galería de la invitación.</p><div class="photos">${fs.map(f=>{const src=driveImg(f.id),en=(invVal("photos")||[]).some(p=>p.src===src);return`<div class="pwrap"><a href="${esc(f.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="Foto de ${esc(f.nombre)}" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(f.id)}&sz=w400"><span>${esc(f.nombre)}</span></a><button class="${en?"btn-g":"btn-o"}" data-act="fotoRecuerdo" data-src="${esc(src)}" data-nombre="${esc(f.nombre)}">${en?"✓ En Recuerdos (quitar)":"Poner en Recuerdos"}</button></div>`}).join("")}</div>`:`<div class="empty">Aún no hay fotos. Los invitados pueden subirlas desde la invitación, en «Comparte tus fotos».</div>`}
+  </section>
+  <section class="sec" id="s-gra"><div class="sechead"><div><h2>Agradecimientos</h2><p>${agr} de ${gente.length} ya recibieron su agradecimiento.</p></div><button class="btn-o btn-s" data-act="editPlantilla" data-k="gracias">Cambiar el mensaje de gracias</button></div>
+    ${gente.length?`<div class="bar" aria-hidden="true"><i style="width:${Math.round(agr/gente.length*100)}%"></i></div>`:""}
+    <div class="list">${gente.length?gente.map(p=>`<div class="row${d.gracias[p.key]?" done":""}"><div class="rowl"><input type="checkbox" class="check" data-act="gracias" data-key="${esc(p.key)}" ${d.gracias[p.key]?"checked":""} aria-label="Ya le agradecí a ${esc(p.nombre)}"><div><div class="who">${esc(p.nombre)}</div><div class="meta"><span>${esc(p.por)}</span>${p.tel?"":`<span>Sin teléfono</span>`}</div></div></div>
+      <div class="acts">${p.tel?`<a class="btn btn-w btn-s" target="_blank" rel="noopener" href="${esc(waLink(p.tel,rellenar(plantilla("gracias"),gx(p))))}" data-act="graciasEnv" data-key="${esc(p.key)}"><svg width="18" height="18"><use href="#wa"/></svg>Agradecer</a>`:`<button class="btn-o btn-s" data-act="copiarGracias" data-nombre="${esc(p.nombre)}">Copiar mensaje</button>`}</div></div>`).join(""):`<div class="empty">Aquí aparecerán quienes asistieron, confirmaron o mandaron mensajes.</div>`}</div>
+  </section>`;
+}
+
+/* ---------------- INVITACIÓN (editor) ---------------- */
+let TPL=null,TPLerr=false;
+const driveImg=id=>"https://drive.google.com/thumbnail?id="+id+"&sz=w1600";
+const SECC=[["dias","Días vividos (contador de días)"],["cuenta","Cuenta regresiva"],["versiculo","Versículo"],["historia","Su historia (línea de tiempo)"],["recuerdos","Recuerdos (galería de fotos)"],["familia","Familia"],["video","Video de la familia"],["programa","Programa (misa y recepción)"],["vestimenta","Código de vestimenta"],["libro","Libro de mensajes"],["fotos","Comparte tus fotos (los invitados suben fotos)"]];
+const TLAB={envFaltan:"Sobre: texto sobre la cuenta regresiva",envIntro:"Sobre: frase de arriba",envPara:"Sobre: nombre grande",envCarta:"Sobre: nombre en la tarjeta",portadaPre:"Portada: frase de arriba",portadaAnos:"Portada: «años de vida de»",portadaNota:"Portada: nota pequeña",diasTexto:"Días vividos: frase",diasFinal:"Días vividos: frase final",faltaTitulo:"Cuenta regresiva: título",faltaSub:"Cuenta regresiva: frase",versiculo:"Versículo: texto",versiculoCita:"Versículo: cita",versiculoNota:"Versículo: frase de abajo",historiaTitulo:"Historia: título",historiaSub:"Historia: frase",recuerdosTitulo:"Recuerdos: título",recuerdosSub:"Recuerdos: frase",familiaTitulo:"Familia: título",familiaSub:"Familia: frase",familiaTodos:"Familia: nietos, bisnietos y demás",familiaCielo:"Familia: recuerdo de quienes están en el cielo",videoTitulo:"Video: título",videoSub:"Video: frase",programaTitulo:"Programa: título",vestimentaTitulo:"Vestimenta: título",vestimentaSub:"Vestimenta: frase",libroTitulo:"Libro de mensajes: título",libroSub:"Libro de mensajes: frase",fotosTitulo:"Comparte tus fotos: título",fotosSub:"Comparte tus fotos: frase",confirmarTitulo:"Confirmación: título",firma:"Despedida: firma",firmaSub:"Despedida: debajo de la firma"};
+async function cargarPlantilla(){
+  if(TPL||TPLerr)return;
+  try{const h=await (await fetch("../index.html",{cache:"no-store"})).text();
+    const m=h.match(/const EV=(\{[\s\S]*?\n\});/);const base=new Function("return "+m[1])();
+    const doc=new DOMParser().parseFromString(h,"text/html"),textos=[];
+    doc.querySelectorAll("[data-t]").forEach(el=>{const c=el.cloneNode(true);c.querySelectorAll("b").forEach(b=>b.replaceWith("*"+b.textContent+"*"));c.querySelectorAll("br").forEach(b=>b.replaceWith("\n"));textos.push([el.dataset.t,c.textContent.trim()])});
+    TPL={base,textos};
+  }catch(e){TPLerr=true}
+  if(TAB==="invitacion")pintar();
+}
+const inv=()=>{const d=D();return d.inv||(d.inv={})};
+function invVal(k){const i=D().inv||{};if(i[k]!==undefined)return i[k];return TPL?JSON.parse(JSON.stringify(TPL.base[k]??null)):null}
+function datoVal(k){const i=D().inv||{};const v=i.datos&&i.datos[k];return v!=null&&v!==""?v:(TPL?TPL.base[k]:"")}
+function textoVal(k){const t=(D().inv||{}).textos||{};return typeof t[k]==="string"?t[k]:(TPL.textos.find(x=>x[0]===k)||[,""])[1]}
+function setLista(k,arr){inv()[k]=arr;cambio()}
+const isoParts=s=>{const m=String(s||"").match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);return m?[m[1],m[2]]:["",""]};
+const fechaTexto=f=>{const d=new Date(f+"T12:00:00");if(isNaN(d))return"";const t=d.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).replace(",","");return t.charAt(0).toUpperCase()+t.slice(1)};
+function videoInfo(v){if(!v)return"Sin video (se muestra «Aquí irá el video de la familia»).";if(/youtu/.test(v))return"Video de YouTube: "+v;if(/^drive:/.test(v))return"Video subido a tu Google Drive.";return"Archivo: "+v}
+async function leerArchivo(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(f)})}
+async function aJpeg(f,max){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.85).split(",")[1])};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("img"))};im.src=u})}
+function elegir(accept,multiple){return new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept=accept;i.multiple=!!multiple;i.onchange=()=>ok([...i.files]);i.click()})}
+async function subirFotos(multiple){
+  if(!CON){toast("Para subir fotos y videos primero conecta Google (Evento › Conexión).");return[]}
+  const fs=(await elegir("image/*",multiple)).filter(f=>/^image\//.test(f.type));const out=[];
+  for(let i=0;i<fs.length;i++){setSync(`Subiendo foto ${i+1} de ${fs.length}…`);
+    try{const j=await api({accion:"subir",datos:await aJpeg(fs[i],1600),tipo:"image/jpeg",nombre:fs[i].name});if(j.ok)out.push(driveImg(j.id));else toast("No se pudo subir "+fs[i].name)}catch(e){toast("No se pudo subir "+fs[i].name)}}
+  setSync(out.length?plural(out.length,"foto subida","fotos subidas")+" ✓":"");return out;
+}
+function vInvitacion(){
+  if(!TPL){cargarPlantilla();return TPLerr?`<div class="empty">No se pudo leer la invitación para editarla. Abre este panel desde <b>tu-pagina/panel/</b> (junto a la invitación).</div>`:`<div class="empty">Cargando la invitación…</div>`}
+  const i=D().inv||{},photos=invVal("photos")||[],story=invVal("story")||[],program=invVal("program")||[],kids=invVal("kids")||[],colors=invVal("colors")||[],video=invVal("video")||"",oc=i.ocultar||[];
+  const [fd,fh]=isoParts(datoVal("start")),[,fe]=isoParts(datoVal("end"));
+  const ver=linkFor(null);
+  const ch=k=>i[k]!==undefined?" changed":"";
+  return`<p class="phase">Cambia lo que dice y lo que muestra tu invitación, sin tocar código.</p>
+  ${CON?`<div class="note">Los cambios se guardan solos y aparecen en la invitación la próxima vez que alguien la abra.${ver?` <a href="${esc(ver)}" target="_blank" rel="noopener"><b>Ver la invitación</b></a>`:""}</div>`
+    :`<div class="note">Estás en modo de prueba: puedes practicar, pero los cambios no llegan a la invitación real hasta que conectes Google.</div>`}
+  <div class="jump"><a href="#i-dat">Datos principales</a><a href="#i-sec">Mostrar u ocultar</a><a href="#i-rec">Recuerdos</a><a href="#i-vid">Video</a><a href="#i-his">Historia</a><a href="#i-pro">Programa</a><a href="#i-fam">Familia</a><a href="#i-ves">Vestimenta</a><a href="#i-txt">Textos</a></div>
+
+  <section class="sec" id="i-dat"><div class="sechead"><div><h2>Datos principales</h2><p>Nombre, fecha, hora, ciudad y fecha límite para confirmar.</p></div><button class="btn-p btn-s" data-act="invDatos">Editar datos</button></div>
+    <div class="card${i.datos?" changed":""}"><div class="list" style="gap:4px">
+      <div><b>Se le dice:</b> ${esc(datoVal("nick"))} · <b>Nombre completo:</b> ${esc(datoVal("name"))} · <b>Debajo del nombre:</b> ${esc(datoVal("short"))}</div>
+      <div><b>Años que cumple:</b> ${esc(datoVal("edad"))}</div>
+      <div><b>Fecha:</b> ${esc(datoVal("dateText"))} · <b>De</b> ${esc(fh)} <b>a</b> ${esc(fe)} h</div>
+      <div><b>Ciudad:</b> ${esc(datoVal("city"))}</div><div><b>Fecha límite:</b> ${esc(datoVal("rsvpBy"))}</div>
+      <div><b>WhatsApp de respaldo:</b> ${esc(datoVal("whats")||"—")}</div></div></div>
+  </section>
+
+  <section class="sec" id="i-sec"><div class="sechead"><div><h2>Mostrar u ocultar secciones</h2><p>Quita la palomita para esconder una sección de la invitación.</p></div></div>
+    <div class="secs">${SECC.map(([k,t])=>`<label><input type="checkbox" class="check" data-act="secToggle" data-k="${k}" ${oc.includes(k)?"":"checked"}>${esc(t)}</label>`).join("")}</div>
+    ${!CON?`<p class="hint">«Comparte tus fotos» solo aparece cuando la invitación está conectada al panel.</p>`:""}
+  </section>
+
+  <section class="sec" id="i-rec"><div class="sechead"><div><h2>Recuerdos (galería)</h2><p>${plural(photos.length,"foto","fotos")}. Usa las flechas para cambiar el orden.</p></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="galSubir">+ Subir fotos</button>${i.photos?`<button class="btn-o btn-s" data-act="invRestaurar" data-k="photos">Volver a la original</button>`:""}</div></div>
+    <div class="gedit${ch("photos")}">${photos.length?photos.map((p,n)=>`<figure><div class="im">${p.src?`<img src="${esc(p.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:"Foto pendiente"}</div><figcaption>${esc(p.cap||"Sin pie de foto")}</figcaption>
+      <div class="chips"><button class="btn-o" data-act="galMover" data-n="${n}" data-d="-1" aria-label="Mover antes" ${n?"":"disabled"}>←</button><button class="btn-o" data-act="galMover" data-n="${n}" data-d="1" aria-label="Mover después" ${n<photos.length-1?"":"disabled"}>→</button><button class="btn-o" data-act="galFoto" data-n="${n}">${p.src?"Cambiar":"Poner foto"}</button><button class="btn-o" data-act="galPie" data-n="${n}">Pie</button><button class="btn-x" data-act="galQuitar" data-n="${n}">Quitar</button></div></figure>`).join(""):`<div class="empty">Sin fotos. La sección no se mostrará.</div>`}</div>
+  </section>
+
+  <section class="sec" id="i-vid"><div class="sechead"><div><h2>Video de la familia</h2><p>${esc(videoInfo(video))}</p></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="vidSubir">Subir video (hasta 25 MB)</button><button class="btn-o btn-s" data-act="vidLink">Usar enlace de YouTube</button>${video?`<button class="btn-x btn-s" data-act="vidQuitar">Quitar video</button>`:""}</div></div>
+    <p class="hint">Para videos largos, súbelos a YouTube como «No listado» y pega aquí el enlace. Así se ven mejor en cualquier celular.</p>
+  </section>
+
+  <section class="sec" id="i-his"><div class="sechead"><div><h2>Su historia</h2><p>Los momentos de la línea de tiempo. Puedes ponerle una foto a cada uno.</p></div>
+    <div class="chips"><button class="btn-p btn-s" data-act="hisNuevo">+ Agregar momento</button>${i.story?`<button class="btn-o btn-s" data-act="invRestaurar" data-k="story">Volver a la original</button>`:""}</div></div>
+    <div class="list${ch("story")}">${story.map(([y,t,d,img],n)=>`<div class="row"><div class="rowl">${img?`<img class="thumb" src="${esc(img)}" alt="" referrerpolicy="no-referrer">`:""}<div><div class="who">${esc(y)} · ${esc(t)}</div><div class="meta"><span>${esc(d)}</span></div></div></div>
+      <div class="acts"><button class="btn-o btn-s" data-act="hisMover" data-n="${n}" data-d="-1" ${n?"":"disabled"} aria-label="Subir">↑</button><button class="btn-o btn-s" data-act="hisMover" data-n="${n}" data-d="1" ${n<story.length-1?"":"disabled"} aria-label="Bajar">↓</button><button class="btn-o btn-s" data-act="hisFoto" data-n="${n}">${img?"Cambiar foto":"Poner foto"}</button><button class="btn-o btn-s" data-act="hisEdit" data-n="${n}">Editar</button></div></div>`).join("")||`<div class="empty">Sin momentos. La sección no se mostrará.</div>`}</div>
+  </section>
+
+  <section class="sec" id="i-pro"><div class="sechead"><div><h2>Programa</h2><p>Misa, recepción u otros momentos, con su lugar y mapa.</p></div><button class="btn-p btn-s" data-act="proNuevo">+ Agregar</button></div>
+    <div class="list${ch("program")}">${program.map((p,n)=>`<div class="row"><div><div class="who">${esc(p.time)} · ${esc(p.title)}</div><div class="meta"><span>📍 ${esc(p.place)}${p.addr?", "+esc(p.addr):""}</span></div></div><div class="acts"><button class="btn-o btn-s" data-act="proEdit" data-n="${n}">Editar</button></div></div>`).join("")||`<div class="empty">Sin programa. La sección no se mostrará.</div>`}</div>
+  </section>
+
+  <section class="sec" id="i-fam"><div class="sechead"><div><h2>Familia</h2><p>${esc(kids.join(", "))}</p></div><button class="btn-p btn-s" data-act="famEdit">Editar nombres</button></div>
+    <p class="hint">El texto de nietos y bisnietos y el de quienes están en el cielo se cambian abajo, en Textos.</p></section>
+
+  <section class="sec" id="i-ves"><div class="sechead"><div><h2>Vestimenta</h2><p><b>${esc(datoVal("dressTitle"))}.</b> ${esc(datoVal("dressNote"))}</p></div><div class="chips"><button class="btn-p btn-s" data-act="vesEdit">Editar texto</button><button class="btn-o btn-s" data-act="colNuevo">+ Color</button></div></div>
+    <div class="colors${ch("colors")}">${colors.map(([c,nm],n)=>`<div class="c"><input type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(c)?c:"#cccccc")}" data-act="colVal" data-n="${n}" aria-label="Color ${n+1}"><input type="text" value="${esc(nm)}" data-act="colNom" data-n="${n}" aria-label="Nombre del color ${n+1}"><button class="btn-x btn-s" data-act="colQuitar" data-n="${n}">Quitar</button></div>`).join("")}</div>
+  </section>
+
+  <section class="sec" id="i-txt"><div class="sechead"><div><h2>Textos</h2><p>Todos los textos de la invitación. Si dejas uno vacío, se oculta. Pon una palabra entre *asteriscos* para que salga en negritas.</p></div></div>
+    <div class="list">${TPL.textos.map(([k])=>{const own=typeof((i.textos||{})[k])==="string";const v=textoVal(k);return`<div class="row${own?" changed":""}"><div><div class="meta" style="font-weight:700;color:var(--wine)">${esc(TLAB[k]||k)}</div><div class="tx">${v?esc(v):"<i>(oculto)</i>"}</div></div><div class="acts"><button class="btn-o btn-s" data-act="txtEdit" data-k="${k}">Cambiar</button>${own?`<button class="btn-o btn-s" data-act="txtOrig" data-k="${k}">Original</button>`:""}</div></div>`}).join("")}</div>
+  </section>`;
+}
+async function accionInv(a,t){
+  if(!TPL){await cargarPlantilla();if(!TPL){toast("No se pudo leer la invitación");return}}
+  const n=+t.dataset.n;
+  switch(a){
+    case"invDatos":{const [fd,fh]=isoParts(datoVal("start")),[,fe]=isoParts(datoVal("end"));
+      formDlg("Datos principales",[{k:"nick",label:"Cómo le dicen",req:true},{k:"name",label:"Nombre completo",req:true},{k:"short",label:"Texto debajo del nombre",ph:"Ej. Chelito"},{k:"edad",label:"Años que cumple",type:"number"},
+        {k:"fecha",label:"Fecha",type:"date",req:true},{k:"hora",label:"Hora de inicio",type:"time"},{k:"fin",label:"Hora de término",type:"time"},
+        {k:"dateText",label:"Fecha escrita como se verá",hint:"Si la dejas vacía se escribe sola."},{k:"city",label:"Ciudad"},{k:"rsvpBy",label:"Frase de fecha límite",ph:"Confírmanos antes del…"},
+        {k:"whats",label:"WhatsApp de respaldo (con lada, ej. 527821234567)",hint:"Solo se usa si la conexión falla."}],
+        {nick:datoVal("nick"),name:datoVal("name"),short:datoVal("short"),edad:datoVal("edad"),fecha:fd,hora:fh,fin:fe,dateText:datoVal("dateText"),city:datoVal("city"),rsvpBy:datoVal("rsvpBy"),whats:datoVal("whats")},o=>{
+        const hh=o.hora||"18:00",ff=o.fin||"01:00";let fin=o.fecha;if(ff<=hh){const d=new Date(o.fecha+"T12:00:00");d.setDate(d.getDate()+1);fin=d.toISOString().slice(0,10)}
+        const dt=(fd!==o.fecha&&o.dateText===datoVal("dateText"))||!o.dateText?fechaTexto(o.fecha):o.dateText;
+        EV.fecha=o.fecha;if(o.hora){const[h,m]=o.hora.split(":");EV.hora=((+h%12)||12)+":"+m+(+h<12?" a. m.":" p. m.")}
+        inv().datos={nick:o.nick,name:o.name,short:o.short,edad:o.edad||datoVal("edad"),start:o.fecha+"T"+hh+":00-06:00",end:fin+"T"+ff+":00-06:00",dateText:dt,city:o.city,rsvpBy:o.rsvpBy,whats:phone(o.whats),dressTitle:datoVal("dressTitle"),dressNote:datoVal("dressNote")};cambio()});break}
+    case"secToggle":{const i=inv();i.ocultar=(i.ocultar||[]).filter(x=>x!==t.dataset.k);if(!t.checked)i.ocultar.push(t.dataset.k);cambio();break}
+    case"invRestaurar":if(confirm("¿Volver a la versión original de esta parte?")){delete inv()[t.dataset.k];cambio()}break;
+    case"galSubir":{const src=await subirFotos(true);if(src.length){const ph=invVal("photos")||[];src.forEach(s=>ph.push({src:s,cap:""}));setLista("photos",ph)}break}
+    case"galFoto":{const [s1]=await subirFotos(false);if(s1){const ph=invVal("photos");ph[n].src=s1;setLista("photos",ph)}break}
+    case"galPie":{const ph=invVal("photos");formDlg("Pie de foto",[{k:"cap",label:"Texto debajo de la foto",ph:"Ej. Su juventud"}],ph[n],o=>{ph[n].cap=o.cap;setLista("photos",ph)});break}
+    case"galMover":{const ph=invVal("photos"),d=+t.dataset.d;[ph[n],ph[n+d]]=[ph[n+d],ph[n]];setLista("photos",ph);break}
+    case"galQuitar":if(confirm("¿Quitar esta foto de la galería?")){const ph=invVal("photos");ph.splice(n,1);setLista("photos",ph)}break;
+    case"fotoRecuerdo":{const ph=invVal("photos")||[],src=t.dataset.src,k=ph.findIndex(p=>p.src===src);if(k>=0)ph.splice(k,1);else{const libre=ph.findIndex(p=>!p.src);if(libre>=0)ph[libre].src=src;else ph.push({src,cap:"Foto de "+t.dataset.nombre})}setLista("photos",ph);toast(k>=0?"Se quitó de Recuerdos":"Agregada a Recuerdos");break}
+    case"vidSubir":{if(!CON){toast("Para subir videos primero conecta Google.");break}const [f]=await elegir("video/*,audio/*");if(!f)break;
+      if(f.size>25*1024*1024){toast("El video pesa más de 25 MB. Súbelo a YouTube como «No listado» y usa «Usar enlace de YouTube».");break}
+      setSync("Subiendo video… no cierres esta pantalla");try{const j=await api({accion:"subir",datos:await leerArchivo(f),tipo:f.type||"video/mp4",nombre:f.name});if(!j.ok)throw 0;inv().video="drive:"+j.id;cambio();toast("Video subido. Google puede tardar unos minutos en prepararlo.")}catch(e){setSync("No se pudo subir el video",true)}break}
+    case"vidLink":formDlg("Video de YouTube",[{k:"v",label:"Enlace del video",type:"url",ph:"https://youtu.be/…",req:true}],{},o=>{if(!/youtu/.test(o.v)){toast("Pega un enlace de YouTube");return}inv().video=o.v;cambio()});break;
+    case"vidQuitar":if(confirm("¿Quitar el video?")){inv().video="";cambio()}break;
+    case"hisNuevo":case"hisEdit":{const st=invVal("story")||[],nuevo=a==="hisNuevo",it=nuevo?["","","",""]:st[n];
+      formDlg(nuevo?"Nuevo momento":"Editar momento",[{k:"y",label:"Año",ph:"Ej. 1965"},{k:"t",label:"Título",req:true,ph:"Ej. Juventud"},{k:"d",label:"Texto",type:"textarea",rows:3}],{y:it[0],t:it[1],d:it[2]},o=>{const v=[o.y,o.t,o.d,it[3]||""];if(nuevo)st.push(v);else st[n]=v;setLista("story",st)},nuevo?null:{borrar:()=>{st.splice(n,1);setLista("story",st)}});break}
+    case"hisMover":{const st=invVal("story"),d=+t.dataset.d;[st[n],st[n+d]]=[st[n+d],st[n]];setLista("story",st);break}
+    case"hisFoto":{const [s1]=await subirFotos(false);if(s1){const st=invVal("story");st[n][3]=s1;setLista("story",st)}break}
+    case"proNuevo":case"proEdit":{const pr=invVal("program")||[],nuevo=a==="proNuevo",it=nuevo?{kind:"fiesta"}:pr[n];
+      formDlg(nuevo?"Agregar al programa":"Editar programa",[{k:"kind",label:"Ícono",type:"select",opts:[["misa","Cruz (misa)"],["fiesta","Rosa (fiesta u otro)"]]},{k:"title",label:"Qué es",req:true,ph:"Ej. Misa de acción de gracias"},{k:"time",label:"Hora",ph:"Ej. 5:00 p. m."},{k:"place",label:"Lugar",ph:"Ej. Parroquia de San Juan"},{k:"addr",label:"Dirección o ciudad"},{k:"maps",label:"Enlace de Google Maps (opcional)",type:"url",hint:"Si lo dejas vacío se busca con el lugar y la dirección."}],it,o=>{
+        if(!o.maps)o.maps="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([o.place,o.addr].filter(Boolean).join(", "));if(nuevo)pr.push(o);else pr[n]=o;setLista("program",pr)},nuevo?null:{borrar:()=>{pr.splice(n,1);setLista("program",pr)}});break}
+    case"famEdit":formDlg("Nombres de la familia",[{k:"k",label:"Un nombre por renglón, en el orden en que deben salir",type:"textarea",rows:8}],{k:(invVal("kids")||[]).join("\n")},o=>setLista("kids",o.k.split(/\n/).map(x=>x.trim()).filter(Boolean)));break;
+    case"vesEdit":formDlg("Vestimenta",[{k:"dressTitle",label:"Tipo de vestimenta",ph:"Ej. Formal"},{k:"dressNote",label:"Recomendación",type:"textarea",rows:3}],{dressTitle:datoVal("dressTitle"),dressNote:datoVal("dressNote")},o=>{const i=inv();i.datos=Object.assign({},i.datos||{},o);cambio()});break;
+    case"colNuevo":{const c=invVal("colors")||[];c.push(["#e8a5b5","Rosa"]);setLista("colors",c);break}
+    case"colQuitar":{const c=invVal("colors");c.splice(n,1);setLista("colors",c);break}
+    case"txtEdit":{const k=t.dataset.k;formDlg(TLAB[k]||k,[{k:"v",label:"Texto",type:"textarea",rows:4,hint:"Déjalo vacío para ocultarlo. *Palabra* = negritas."}],{v:textoVal(k)},o=>{const i=inv();i.textos=Object.assign({},i.textos||{});i.textos[k]=o.v;cambio()});break}
+    case"txtOrig":{const i=inv();if(i.textos){delete i.textos[t.dataset.k]}cambio();break}
+  }
+}
+
+/* ---------------- EVENTO ---------------- */
+function vEvento(){
+  const gen=linkFor(null);
+  return`<section class="sec"><div class="sechead"><div><h2>Datos del evento</h2><p>Cada evento tiene su propia lista de invitados, mesas, mensajes y fotos.</p></div><button class="btn-p btn-s" data-act="editEvento">Editar datos</button></div>
+    <div class="card"><div class="list" style="gap:4px">
+      <div><b>Nombre:</b> ${esc(EV.nombre)}</div><div><b>Festejada(o):</b> ${esc(EV.festejada||"—")}</div>
+      <div><b>Fecha:</b> ${esc(EV.fecha?fmtDay(EV.fecha):"—")}${EV.hora?" · "+esc(EV.hora):""}</div><div><b>Lugar:</b> ${esc(EV.lugar||"—")}</div>
+      <div><b>Enlace de la invitación:</b> ${EV.enlace?`<a href="${esc(EV.enlace)}" target="_blank" rel="noopener">${esc(EV.enlace)}</a>`:"—"}</div>
+      <div><b>Código del evento:</b> <code>${esc(EV.id)}</code> <span class="hint">(la invitación usa este código para mandar las respuestas a este evento)</span></div>
+    </div>${gen?`<div class="chips" style="margin-top:12px"><button class="btn-o btn-s" data-act="copiarGeneral">Copiar enlace general de la invitación</button></div>`:""}</div>
+  </section>
+  <section class="sec"><div class="sechead"><div><h2>Mensajes de WhatsApp</h2><p>Textos que se usan en los botones verdes. <code>{nombre}</code>, <code>{evento}</code> y <code>{enlace}</code> se cambian solos.</p></div></div>
+    <div class="list">${[["invitar","Invitación"],["recordar","Recordatorio"],["gracias","Agradecimiento"]].map(([k,t])=>`<div class="row"><div><div class="who">${t}</div><p class="quote" style="margin-top:6px;white-space:pre-wrap">${esc(plantilla(k))}</p></div><div class="acts"><button class="btn-o btn-s" data-act="editPlantilla" data-k="${k}">Cambiar</button></div></div>`).join("")}</div>
+  </section>
+  <section class="sec"><div class="sechead"><div><h2>Conexión con Google</h2><p>${CON?"Conectado: las respuestas de la invitación llegan a tu hoja de Google.":"Sin conectar: estás en modo de prueba."}</p></div></div>
+    <div class="card"><div class="chips">${CON?`${R.hojaUrl?`<a class="btn btn-o btn-s" href="${esc(R.hojaUrl)}" target="_blank" rel="noopener">Abrir mi hoja de Google</a>`:""}<button class="btn-o btn-s" data-act="compartir">Dar acceso a otro organizador</button><button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button><button class="btn-x btn-s" data-act="desconectar">Cerrar sesión en este dispositivo</button>`
+      :`<button class="btn-p btn-s" data-act="conectar">Conectar Google</button><button class="btn-o btn-s" data-act="exportar">Descargar lista (Excel/CSV)</button><button class="btn-x btn-s" data-act="reiniciarDemo">Reiniciar datos de ejemplo</button>`}</div></div>
+  </section>
+  <section class="sec"><div class="sechead"><div><h2>Otros eventos</h2><p>Puedes organizar varios eventos (otro cumpleaños, una boda, un bautizo) con la misma hoja.</p></div><button class="btn-p btn-s" data-act="nuevoEvento">+ Crear otro evento</button></div>
+    <div class="list">${S.eventos.map(e=>`<div class="row"><div><div class="who">${esc(e.nombre)}</div><div class="meta"><span>${esc(e.fecha?fmtDay(e.fecha):"Sin fecha")}</span><span>${plural((S.datos[e.id]&&S.datos[e.id].invitados||[]).length,"invitado","invitados")}</span></div></div><div class="acts">${e.id===EV.id?`<span class="badge b-gold">Abierto</span>`:`<button class="btn-o btn-s" data-act="abrirEv" data-id="${esc(e.id)}">Abrir</button>`}<button class="btn-x btn-s" data-act="borrarEv" data-id="${esc(e.id)}">Borrar</button></div></div>`).join("")}</div>
+  </section>`;
+}
+
+/* ---------------- GUÍA ---------------- */
+function vGuia(){
+  return`<div class="guide">
+  <section class="sec"><h2>Guía de uso</h2><p class="phase" style="margin-top:6px">Chelito es tu ayudante para organizar la fiesta. Todo lo que tus invitados responden en la invitación llega solo aquí, y desde aquí también puedes cambiar la invitación. Ya no tienes que juntar mensajes de WhatsApp.</p>
+  <div class="card"><h3 style="margin-top:0">Cómo funciona</h3>
+    <div class="flow"><div><b>1</b>El invitado abre su invitación</div><div><b>2</b>Confirma, deja un mensaje o sube fotos</div><div><b>3</b>Se guarda en tu hoja de Google</div><div><b>4</b>Tú lo ves aquí, ordenado por evento</div></div>
+    <p>Chelito tiene tres partes, una para cada momento: <b>Antes</b> (invitados, respuestas y pendientes), <b>Durante</b> (llegadas y mesas) y <b>Después</b> (libro de mensajes, fotos y agradecimientos). En <b>Invitación</b> cambias textos, fotos y video. Arriba puedes cambiar de evento.</p>
+    <p class="hint">Los invitados no ven este panel. Solo entra quien tenga tu clave.</p></div>
+  </section>
+
+  <section class="sec" id="g-conectar"><div class="card"><h3 style="margin-top:0">Primera vez: conectar tu hoja de Google (una sola vez, gratis, unos 10 minutos)</h3>
+    <p>Hazlo en una computadora, es más fácil. Necesitas una cuenta de Gmail.</p>
+    <ol>
+      <li>Abre <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> para crear una hoja nueva. Ponle de nombre, por ejemplo, <i>Respuestas de mis eventos</i>.</li>
+      <li>En el menú de la hoja entra a <b>Extensiones › Apps Script</b>. Se abre una pestaña con un poco de código.</li>
+      <li>Borra todo ese código y pega el del panel: <button class="btn-g btn-s" data-act="copiarCodigo">Copiar el código</button></li>
+      <li>En la primera línea cambia <code>CAMBIA-ESTA-CLAVE</code> por una clave tuya (por ejemplo <code>Rosas2027</code>). Déjala entre comillas.</li>
+      <li>Guarda con el ícono del disquete 💾. Arriba, junto al botón <b>▶ Ejecutar</b>, elige <b>prepararTodo</b> y toca <b>Ejecutar</b>.</li>
+      <li>Google te pedirá permiso: <b>Revisar permisos</b> › elige tu cuenta › si dice «Google no verificó esta app», toca <b>Configuración avanzada</b> › <b>Ir a … (no seguro)</b> › <b>Permitir</b>. Es normal: el código es tuyo y solo trabaja en tu hoja y en tu Drive.</li>
+      <li>Arriba a la derecha toca <b>Implementar › Nueva implementación</b>. En el engrane ⚙ elige <b>Aplicación web</b>. En «Ejecutar como» deja <b>Yo</b> y en «Quién tiene acceso» elige <b>Cualquier usuario</b>. Toca <b>Implementar</b>.</li>
+      <li>Copia la <b>URL de la aplicación web</b> (termina en <code>/exec</code>).</li>
+      <li>Aquí en el panel toca <button class="btn-p btn-s" data-act="conectar">Conectar Google</button>, pega esa URL y escribe tu clave.</li>
+      <li>Por último, la invitación necesita esa misma URL para mandar las respuestas. Envíala a Claude en el chat del proyecto y la conectamos (o pégala en <code>api</code> dentro de los datos <code>EV</code> de la invitación).</li>
+    </ol>
+    <details><summary>Ver el código antes de copiarlo</summary><pre id="codePre">Cargando…</pre></details>
+    <p class="hint">Si algún día cambias el código, usa <b>Implementar › Administrar implementaciones › ✎ › Versión: nueva</b> para que la URL siga siendo la misma.</p>
+  </div></section>
+
+  <section class="sec"><div class="card"><h3 style="margin-top:0">Antes del evento</h3>
+    <ol>
+      <li><b>Arma tu lista.</b> En <b>Antes › Invitados</b> toca <b>+ Agregar invitado</b>, o <b>Pegar una lista</b> para meter muchos de golpe (un invitado por renglón: <i>Nombre, teléfono, pases</i>).</li>
+      <li><b>Manda las invitaciones.</b> El botón verde <b>Invitar</b> abre WhatsApp con un mensaje ya escrito y el <b>enlace personal</b> de esa persona. Con ese enlace la invitación ya trae su nombre y sus pases, y su respuesta se acomoda sola en tu lista.</li>
+      <li><b>Mira las respuestas.</b> Cada invitado muestra si <span class="badge b-ok">Confirmó</span>, <span class="badge b-no">No asistirá</span> o está <span class="badge b-wait">Sin respuesta</span>, cuántas personas vienen, sus alergias y su mensaje. Arriba ves el resumen.</li>
+      <li><b>Recuerda a quien no ha contestado.</b> Filtra por <b>Sin respuesta</b> y toca <b>Recordar</b>.</li>
+      <li><b>Respuestas sin lista.</b> Si alguien respondió desde el enlace general, aparece en un recuadro aparte: agrégalo a tu lista o júntalo con quien ya tengas.</li>
+      <li><b>Pendientes.</b> Anota lo que falta (salón, comida, pastel, música…), quién se encarga y para cuándo. Marca la casilla cuando esté listo.</li>
+    </ol></div></section>
+
+  <section class="sec"><div class="card"><h3 style="margin-top:0">Durante el evento</h3>
+    <ol>
+      <li><b>Llegadas.</b> Quien reciba en la entrada abre el panel en su celular, busca el nombre y toca <b>✓ Llegó</b>. Con <b>−</b> y <b>+</b> ajusta cuántas personas llegaron de verdad. Si llega alguien que no estaba en la lista, usa <b>+ Llegó alguien que no estaba en la lista</b>.</li>
+      <li><b>Mesas.</b> Crea las mesas con cuántos lugares tienen y asigna a cada invitado. Verás cuántos lugares quedan. Toca <b>Imprimir acomodo</b> para tener la lista en papel.</li>
+      <li>Puedes darle acceso a la persona de la entrada desde <b>Evento › Dar acceso a otro organizador</b>.</li>
+    </ol></div></section>
+
+  <section class="sec"><div class="card"><h3 style="margin-top:0">Después del evento</h3>
+    <ol>
+      <li><b>Libro de mensajes.</b> Junta todos los mensajes de cariño (los de la confirmación y los del libro de la invitación). Oculta los que no quieras incluir y toca <b>Imprimir o guardar en PDF</b> para regalárselo a la festejada.</li>
+      <li><b>Fotos.</b> Las fotos que suben los invitados se ven aquí y se guardan en tu Google Drive. Abre la carpeta para descargarlas todas.</li>
+      <li><b>Agradecimientos.</b> Aparecen quienes asistieron, confirmaron o mandaron mensaje. Toca <b>Agradecer</b> para mandarles un mensaje por WhatsApp y marca la casilla cuando ya lo hiciste.</li>
+    </ol></div></section>
+
+  <section class="sec"><div class="card"><h3 style="margin-top:0">Cambiar la invitación (textos, fotos y video)</h3>
+    <ol>
+      <li>Entra a la pestaña <b>Invitación</b>. Todo lo que cambies ahí se guarda solo y aparece en la invitación la próxima vez que alguien la abra.</li>
+      <li><b>Datos principales:</b> nombre, años, fecha, hora, ciudad y fecha límite para confirmar.</li>
+      <li><b>Mostrar u ocultar:</b> quita la palomita de cualquier sección que no quieras (por ejemplo el versículo o el video).</li>
+      <li><b>Recuerdos:</b> toca <b>+ Subir fotos</b> o <b>Poner foto</b> en un espacio pendiente. Ordénalas con las flechas y escribe su pie de foto. Las fotos quedan guardadas en tu Google Drive, en la carpeta «Archivos de la invitación».</li>
+      <li><b>Fotos de los invitados:</b> en <b>Después › Fotos</b> toca <b>Poner en Recuerdos</b> para que una foto que subió un invitado aparezca en la galería de la invitación.</li>
+      <li><b>Video:</b> sube un video corto (hasta 25 MB) o pega un enlace de YouTube. Para videos largos, súbelo a YouTube como «No listado».</li>
+      <li><b>Historia, Programa, Familia y Vestimenta:</b> agrega, cambia o borra cada elemento. A cada momento de la historia le puedes poner su foto.</li>
+      <li><b>Textos:</b> cambia cualquier frase. Si la dejas vacía, desaparece. El botón <b>Original</b> regresa el texto de antes.</li>
+    </ol>
+    <p class="hint">En modo de prueba puedes practicar, pero los cambios solo llegan a la invitación real cuando conectas Google.</p></div></section>
+
+  <section class="sec"><div class="card"><h3 style="margin-top:0">Varios eventos</h3>
+    <p>Arriba, en la lista de eventos, elige <b>+ Crear otro evento</b>. Cada evento tiene un <b>código</b> (por ejemplo <code>chelo80</code>). La invitación de ese evento manda sus respuestas con ese código, y así nada se mezcla. Puedes usar la misma hoja de Google para todos.</p></div></section>
+
+  <section class="sec"><h3>Preguntas frecuentes</h3>
+    <details><summary>¿Se pierde algo si cierro el panel o cambio de celular?</summary><p>No. Todo se guarda en tu hoja de Google y en tu Drive. En otro celular solo vuelves a conectar con la URL y tu clave (o con el enlace de acceso).</p></details>
+    <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
+    <details><summary>¿Puedo ver las respuestas directo en Google?</summary><p>Sí. Abre tu hoja: tiene las pestañas <i>Respuestas</i>, <i>Mensajes</i> y <i>Fotos</i>. Mejor no borres columnas.</p></details>
+    <details><summary>¿Cuánto cuesta?</summary><p>Nada. Usa tu cuenta gratuita de Google.</p></details>
+    <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo. También puedes registrar su respuesta tú mismo editando al invitado.</p></details>
+    <details><summary>Dice «Clave incorrecta» o «Falta poner tu clave en el código»</summary><p>Revisa que la clave del panel sea igual a la de la primera línea del código, y que hayas cambiado <code>CAMBIA-ESTA-CLAVE</code>. Si cambiaste el código, crea una versión nueva de la implementación (ver arriba).</p></details>
+  </section></div>`;
+}
+
+/* ---------------- Acciones ---------------- */
+function nuevoEvento(primero){
+  formDlg(primero?"Tu primer evento":"Nuevo evento",[
+    {k:"nombre",label:"Nombre del evento",ph:"Ej. 80 años de Mamá Chelo",req:true},
+    {k:"titulo",label:"Cómo se menciona en los mensajes",ph:"Ej. los 80 años de Mamá Chelo",hint:"Se usa en «Te invitamos a celebrar …»."},
+    {k:"festejada",label:"Festejada(o)",ph:"Ej. Mamá Chelo"},
+    {k:"fecha",label:"Fecha",type:"date"},{k:"hora",label:"Hora",ph:"Ej. 6:00 p. m."},
+    {k:"lugar",label:"Lugar",ph:"Ej. Salón Los Rosales, Pánuco"},
+    {k:"enlace",label:"Enlace de la invitación",ph:"https://…",type:"url"},
+    {k:"id",label:"Código del evento",ph:"Ej. boda-ana",req:true,hint:"Corto, sin espacios. La invitación de este evento debe usar este mismo código."}
+  ],{},o=>{
+    o.id=norm(o.id).replace(/ /g,"-").slice(0,40);
+    if(!o.id||S.eventos.some(e=>e.id===o.id)){toast("Ese código ya existe o no es válido. Elige otro.");return}
+    if(!o.titulo)o.titulo=o.nombre;
+    S.eventos.push(o);S.datos[o.id]={};EV=o;localStorage.setItem(LS.ev,o.id);TAB="antes";cambio();
+  },{ok:"Crear evento"});
+}
+function conectarDlg(){
+  formDlg("Conectar con tu hoja de Google",[
+    {k:"url",label:"URL de la aplicación web",ph:"https://script.google.com/macros/s/…/exec",req:true,hint:"Es la dirección que copiaste al implementar (paso 8 de la Guía)."},
+    {k:"clave",label:"Tu clave",req:true,hint:"La que escribiste en la primera línea del código."}
+  ],CON||{},async o=>{
+    if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(o.url)){toast("La URL debe empezar con https://script.google.com/");return}
+    const antes=CON;CON={url:o.url,clave:o.clave};setSync("Probando conexión…");
+    const ok=await cargar();
+    if(!ok){CON=antes;toast("No se pudo conectar. Revisa la URL y la clave.");return}
+    localStorage.setItem(LS.con,JSON.stringify(CON));
+    if(!S.eventos.length){ // primera vez: trae el evento de ejemplo como punto de partida
+      S={version:S.version||0,eventos:[{id:"chelo80",nombre:"80 años de Mamá Chelo",titulo:"los 80 años de Mamá Chelo",festejada:"Mamá Chelo",fecha:"2027-01-02",hora:"6:00 p. m.",lugar:"Pánuco, Veracruz",enlace:"https://mamachelito80.github.io/"}],datos:{chelo80:{pendientes:SUGERIDOS.map(texto=>({id:uid(),texto,quien:"",fecha:"",hecho:false}))}}};
+      guardar();
+    }
+    EV=null;toast("¡Conectado! Las respuestas llegarán aquí.");TAB="antes";pintar();
+  },{ok:"Conectar"});
+}
+function invDlg(g){
+  const nuevo=!g;g=g||{};const d=D();
+  formDlg(nuevo?"Agregar invitado":"Editar invitado",[
+    {k:"nombre",label:"Nombre (persona o familia)",ph:"Ej. Familia López",req:true},
+    {k:"tel",label:"WhatsApp",type:"tel",ph:"10 dígitos, ej. 7821234567"},
+    {k:"pases",label:"Pases (cuántas personas pueden ir)",type:"number",def:1},
+    {k:"grupo",label:"Grupo (opcional)",ph:"Ej. Familia, Amigos, Iglesia"},
+    {k:"nota",label:"Nota (opcional)",type:"textarea",rows:2}
+  ],g,o=>{o.pases=Math.max(1,o.pases||1);if(nuevo){d.invitados.push(Object.assign({id:uid(),mesa:""},o))}else Object.assign(g,o);cambio();toast(nuevo?"Invitado agregado":"Cambios guardados")},
+  nuevo?null:{borrar:()=>{d.invitados=d.invitados.filter(x=>x!==g);delete d.llegadas[g.id];cambio()},borrarTxt:"¿Borrar a "+g.nombre+" de la lista? Su respuesta seguirá en la hoja de Google."});
+}
+function pegarLista(){
+  formDlg("Pegar una lista de invitados",[{k:"t",label:"Un invitado por renglón: Nombre, teléfono, pases",type:"textarea",rows:9,ph:"Familia López, 7821234567, 4\nTía Rosa, 7829876543, 2\nPadre Juan",req:true}],{},o=>{
+    const d=D();let n=0;o.t.split(/\n/).forEach(l=>{const p=l.split(/[,;\t]/).map(s=>s.trim());if(!p[0])return;
+      const tel=(p.find((x,i)=>i>0&&x.replace(/\D/g,"").length>=10)||"");const pases=parseInt(p.find((x,i)=>i>0&&/^\d{1,2}$/.test(x)),10)||1;
+      if(d.invitados.some(g=>norm(g.nombre)===norm(p[0])))return;d.invitados.push({id:uid(),nombre:p[0],tel,pases,grupo:"",nota:"",mesa:""});n++});
+    cambio();toast(plural(n,"invitado agregado","invitados agregados"));
+  },{ok:"Agregar a la lista"});
+}
+function penDlg(p){
+  const nuevo=!p;p=p||{};const d=D();
+  formDlg(nuevo?"Nuevo pendiente":"Editar pendiente",[{k:"texto",label:"¿Qué hay que hacer?",req:true},{k:"quien",label:"¿Quién se encarga?",ph:"Ej. Patricia"},{k:"fecha",label:"¿Para cuándo?",type:"date"},{k:"nota",label:"Nota (opcional)",type:"textarea",rows:2,ph:"Ej. Teléfono del proveedor, anticipo pagado…"}],p,
+    o=>{if(nuevo)d.pendientes.push(Object.assign({id:uid(),hecho:false},o));else Object.assign(p,o);cambio()},
+    nuevo?null:{borrar:()=>{d.pendientes=d.pendientes.filter(x=>x!==p);cambio()}});
+}
+function mesaDlg(m){
+  const nuevo=!m;m=m||{};const d=D();
+  formDlg(nuevo?"Nueva mesa":"Editar mesa",[{k:"nombre",label:"Nombre de la mesa",def:"Mesa "+(d.mesas.length+1),req:true},{k:"lugares",label:"Lugares",type:"number",def:10}],m,
+    o=>{o.lugares=Math.max(1,o.lugares||1);if(nuevo)d.mesas.push(Object.assign({id:uid()},o));else Object.assign(m,o);cambio()},
+    nuevo?null:{borrar:()=>{d.mesas=d.mesas.filter(x=>x!==m);d.invitados.forEach(g=>{if(g.mesa===m.id)g.mesa=""});cambio()},borrarTxt:"¿Borrar esta mesa? Sus invitados quedarán sin mesa."});
+}
+async function borrarDeHoja(hoja,fila,marca){
+  if(!confirm("¿Borrar esto para siempre de tu hoja de Google?"))return;
+  if(!CON){const k=hoja==="Respuestas"?"respuestas":"mensajes";R[k]=R[k].filter(x=>x.fila!==fila);guardar();pintar();return}
+  setSync("Borrando…");
+  try{const j=await api({accion:"borrar",hoja,fila,marca});if(!j.ok)toast(j.error==="cambio"?"La hoja cambió. Actualiza e intenta de nuevo.":"No se pudo borrar");await cargar(true);pintar()}catch(e){toast("Sin conexión")}
+}
+function imprimir(html){$("print").innerHTML=html;setTimeout(()=>window.print(),50)}
+function csv(){
+  const d=D(),X=cruzar();const rows=[["Nombre","WhatsApp","Pases","Grupo","Respuesta","Personas","Alergias","Mesa","Llegó","Mensaje","Enlace personal"]];
+  d.invitados.forEach(g=>{const s=estado(g,X),m=d.mesas.find(x=>x.id===g.mesa);rows.push([g.nombre,g.tel,g.pases,g.grupo,s.t,s.n,s.r?s.r.alergias:"",m?m.nombre:"",d.llegadas[g.id]||"",s.r?s.r.mensaje:"",linkFor(g)])});
+  const t="﻿"+rows.map(r=>r.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download=(EV.id||"invitados")+".csv";a.click();
+}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-act],[data-go],[data-tab],[data-filtro]");if(!t)return;
+  if(t.dataset.tab){TAB=t.dataset.tab;localStorage.setItem(LS.tab,TAB);pintar();window.scrollTo(0,0);if(TAB==="guia")cargarCodigo();if(TAB==="invitacion")cargarPlantilla();return}
+  if(t.dataset.go){TAB=t.dataset.go;pintar();window.scrollTo(0,0);if(TAB==="guia")cargarCodigo();return}
+  if(t.dataset.filtro){UI.filtro=t.dataset.filtro;pintar();return}
+  const a=t.dataset.act,id=t.dataset.id,d=D();
+  const G=()=>d.invitados.find(g=>g.id===id);
+  const fila=+t.dataset.fila;const resp=()=>respuestas().find(r=>r.fila===fila);
+  if(/^(inv|sec|gal|vid|his|pro|fam|ves|col|txt|fotoRecuerdo)/.test(a)&&!(a==="secToggle"&&e.type!=="click")){if(a!=="colVal"&&a!=="colNom")accionInv(a,t);return}
+  switch(a){
+    case"conectar":conectarDlg();break;
+    case"recargar":cargar().then(pintar);break;
+    case"nuevoEvento":nuevoEvento(!S.eventos.length);break;
+    case"nuevoInv":invDlg();break;
+    case"editInv":invDlg(G());break;
+    case"pegarLista":pegarLista();break;
+    case"copiarLink":{const g=G();if(!EV.enlace){toast("Primero pon el enlace de la invitación en Evento › Editar datos");break}copy(linkFor(g),"Enlace personal de "+g.nombre+" copiado");break}
+    case"marcarEnviada":{const g=G();if(!g.enviada){g.enviada=true;guardar();setTimeout(pintar,800)}break}
+    case"adoptar":{const r=resp();d.invitados.push({id:uid(),nombre:r.nombre,tel:r.tel||"",pases:Math.max(1,r.personas),grupo:"",nota:"",mesa:"",alias:[r.fila+"|"+r.nombre]});cambio();toast("Agregado a tu lista");break}
+    case"juntar":{const r=resp();const ops=d.invitados.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")).map(g=>[g.id,g.nombre]);if(!ops.length){toast("Tu lista está vacía");break}
+      formDlg("¿De quién es esta respuesta?",[{k:"g",label:"«"+r.nombre+"» es…",type:"select",opts:ops}],{},o=>{const g=d.invitados.find(x=>x.id===o.g);g.alias=(g.alias||[]).concat(r.fila+"|"+r.nombre);if(!g.tel&&r.tel)g.tel=r.tel;cambio();toast("Respuesta asignada a "+g.nombre)},{ok:"Juntar"});break}
+    case"borrarResp":{const r=resp();borrarDeHoja("Respuestas",r.fila,r.marca);break}
+    case"nuevoPen":penDlg();break;
+    case"editPen":penDlg(d.pendientes.find(p=>p.id===id));break;
+    case"togglePen":{const p=d.pendientes.find(p=>p.id===id);p.hecho=t.checked;cambio();break}
+    case"sugeridos":SUGERIDOS.forEach(texto=>{if(!d.pendientes.some(p=>p.texto===texto))d.pendientes.push({id:uid(),texto,quien:"",fecha:"",hecho:false})});cambio();break;
+    case"llego":{const g=G(),s=estado(g,cruzar());d.llegadas[id]=s.k==="ok"?s.n:(+g.pases||1);cambio();toast("Bienvenidos, "+g.nombre);break}
+    case"lleg+":d.llegadas[id]=(+d.llegadas[id]||0)+1;cambio();break;
+    case"lleg-":d.llegadas[id]=Math.max(1,(+d.llegadas[id]||1)-1);cambio();break;
+    case"noLlego":delete d.llegadas[id];cambio();break;
+    case"soloConf":UI.soloConf=t.checked;pintar();break;
+    case"llegoExtra":formDlg("Llegó alguien que no estaba en la lista",[{k:"nombre",label:"Nombre",req:true},{k:"n",label:"¿Cuántas personas?",type:"number",def:1}],{},o=>{const g={id:uid(),nombre:o.nombre,tel:"",pases:Math.max(1,o.n),grupo:"Llegó sin lista",nota:"",mesa:"",extra:true};d.invitados.push(g);d.llegadas[g.id]=g.pases;cambio()},{ok:"Registrar llegada"});break;
+    case"nuevaMesa":mesaDlg();break;
+    case"editMesa":mesaDlg(d.mesas.find(m=>m.id===id));break;
+    case"quitarMesa":G().mesa="";cambio();break;
+    case"imprimirMesas":{const X=cruzar();imprimir(`<h1>${esc(EV.nombre)}</h1><p class="s">Acomodo de mesas</p>`+d.mesas.map(m=>`<div class="mesa"><h2>${esc(m.nombre)}</h2><table><tr><th>Invitado</th><th>Personas</th></tr>${d.invitados.filter(g=>g.mesa===m.id).map(g=>`<tr><td>${esc(g.nombre)}</td><td>${personasDe(g,X)}</td></tr>`).join("")}</table></div>`).join(""));break}
+    case"ocultar":{const k=t.dataset.key;if(d.ocultos[k])delete d.ocultos[k];else d.ocultos[k]=true;cambio();break}
+    case"borrarMsg":{const m=mensajes().find(x=>x.fila===fila);borrarDeHoja("Mensajes",m.fila,m.marca);break}
+    case"imprimirLibro":imprimir(`<h1>Para ${esc(EV.festejada||EV.nombre)}</h1><p class="s">Mensajes de cariño · ${esc(EV.nombre)}</p>`+librMensajes().filter(m=>!d.ocultos[m.key]).map(m=>`<div class="pm"><p>${esc(m.texto)}</p><b>${esc(m.nombre)}</b></div>`).join(""));break;
+    case"gracias":{const k=t.dataset.key;if(t.checked)d.gracias[k]=true;else delete d.gracias[k];cambio();break}
+    case"graciasEnv":{const k=t.dataset.key;if(!d.gracias[k]){d.gracias[k]=true;guardar();setTimeout(pintar,800)}break}
+    case"copiarGracias":copy(rellenar(plantilla("gracias"),{nombre:t.dataset.nombre}),"Mensaje copiado");break;
+    case"editPlantilla":{const k=t.dataset.k;formDlg("Cambiar mensaje",[{k:"t",label:"Texto del mensaje",type:"textarea",rows:6,hint:"Puedes usar {nombre}, {evento} y {enlace}."}],{t:plantilla(k)},o=>{if(o.t&&o.t!==PLANT[k])d.plantillas[k]=o.t;else delete d.plantillas[k];cambio()});break}
+    case"editEvento":formDlg("Datos del evento",[{k:"nombre",label:"Nombre del evento",req:true},{k:"titulo",label:"Cómo se menciona en los mensajes"},{k:"festejada",label:"Festejada(o)"},{k:"fecha",label:"Fecha",type:"date"},{k:"hora",label:"Hora"},{k:"lugar",label:"Lugar"},{k:"enlace",label:"Enlace de la invitación",type:"url"},{k:"id",label:"Código del evento",ro:true,hint:"El código no se puede cambiar."}],EV,o=>{delete o.id;Object.assign(EV,o);cambio()});break;
+    case"copiarGeneral":copy(linkFor(null),"Enlace general copiado");break;
+    case"abrirEv":EV=S.eventos.find(e=>e.id===id);localStorage.setItem(LS.ev,id);TAB="antes";pintar();window.scrollTo(0,0);break;
+    case"borrarEv":{const e2=S.eventos.find(e=>e.id===id);if(prompt("Esto borra la lista, pendientes y mesas de «"+e2.nombre+"» (las respuestas siguen en tu hoja de Google). Escribe BORRAR para confirmar:")!=="BORRAR")break;S.eventos=S.eventos.filter(e=>e!==e2);delete S.datos[id];if(EV===e2)EV=null;cambio();break}
+    case"compartir":{const u=location.origin+location.pathname+"#u="+encodeURIComponent(CON.url)+"&k="+encodeURIComponent(CON.clave);copy(u,"Enlace de acceso copiado. Mándalo solo a quien te ayude a organizar.");break}
+    case"desconectar":if(confirm("¿Cerrar sesión en este dispositivo? Tus datos siguen en Google.")){localStorage.removeItem(LS.con);CON=null;S={version:0,eventos:[],datos:{}};EV=null;cargarDemo();pintar()}break;
+    case"reiniciarDemo":if(confirm("¿Volver a los datos de ejemplo?")){localStorage.removeItem(LS.demo);cargarDemo();EV=null;pintar()}break;
+    case"exportar":csv();break;
+    case"copiarCodigo":obtenerCodigo().then(c=>c?copy(c,"Código copiado. Pégalo en Apps Script."):toast("No se pudo cargar el código"));break;
+  }
+});
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.id==="evPick"){if(t.value==="__nuevo"){t.value=EV?EV.id:"";nuevoEvento(false);return}EV=S.eventos.find(x=>x.id===t.value);localStorage.setItem(LS.ev,EV.id);pintar();return}
+  if(t.dataset.act==="asignar"&&t.value){D().invitados.find(g=>g.id===t.dataset.id).mesa=t.value;cambio()}
+  if(t.dataset.act==="colVal"||t.dataset.act==="colNom"){const c=invVal("colors");c[+t.dataset.n][t.dataset.act==="colVal"?0:1]=t.value;inv().colors=c;guardar()}
+});
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="buscar"||t.id==="buscarLleg"){UI[t.id]=t.value;const pos=t.selectionStart;pintar();const n=$(t.id);n.focus();n.setSelectionRange(pos,pos)}
+});
+let CODIGO=null;
+async function obtenerCodigo(){if(CODIGO)return CODIGO;try{const r=await fetch("codigo-google.gs");if(r.ok)CODIGO=await r.text()}catch(e){}return CODIGO}
+async function cargarCodigo(){const c=await obtenerCodigo();const p=$("codePre");if(p)p.textContent=c||"No se pudo cargar. Abre codigo-google.gs junto a este panel."}
+
+/* ---------------- Inicio ---------------- */
+(async()=>{
+  // Enlace de acceso compartido: #u=URL&k=CLAVE
+  if(location.hash.includes("u=")){const p=new URLSearchParams(location.hash.slice(1));if(p.get("u")&&p.get("k")){localStorage.setItem(LS.con,JSON.stringify({url:p.get("u"),clave:p.get("k")}));}history.replaceState(null,"",location.pathname)}
+  try{CON=JSON.parse(localStorage.getItem(LS.con)||"null")}catch(e){CON=null}
+  TAB=localStorage.getItem(LS.tab)||(CON?"antes":"guia");
+  if(location.hash==="#guia")TAB="guia";
+  pintar();
+  cargarPlantilla();
+  await cargar();
+  pintar();
+  if(TAB==="guia")cargarCodigo();
+  // Revisa respuestas nuevas cada minuto mientras el panel está abierto
+  setInterval(async()=>{if(CON&&!document.hidden&&!pendiente&&!document.querySelector("dialog[open]")){await cargar(true);if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))pintar()}},60000);
+})();
+</script>
+</body>
+</html>

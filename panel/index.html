@@ -267,7 +267,7 @@ function D(){ // datos del evento actual
   if(!EV)return null;
   const d=S.datos[EV.id]||(S.datos[EV.id]={});
   d.invitados=d.invitados||[];d.pendientes=d.pendientes||[];d.mesas=d.mesas||[];
-  d.notas=d.notas||[];d.gastos=d.gastos||[];d.llegadas=d.llegadas||{};d.gracias=d.gracias||{};d.ocultos=d.ocultos||{};d.plantillas=d.plantillas||{};
+  d.notas=d.notas||[];d.gastos=d.gastos||[];d.noAuto=d.noAuto||[];d.llegadas=d.llegadas||{};d.gracias=d.gracias||{};d.ocultos=d.ocultos||{};d.plantillas=d.plantillas||{};
   return d;
 }
 const plantilla=k=>(D().plantillas[k]||PLANT[k]);
@@ -289,6 +289,15 @@ function cruzar(){
     if(g){out.set(g.id,r);usado.add(r)}
   });
   return{por:out,sueltas:res.filter(r=>!usado.has(r))};
+}
+// Quien confirma sin su enlace personal entra solo a la lista de invitados (una vez por respuesta).
+const PL={};
+function autoAdoptar(){
+  if(!CON||!EV||!PL[EV.id]||pendiente)return;
+  const d=D(),X=cruzar(),nuevos=X.sueltas.filter(r=>!d.noAuto.includes(r.id)&&!d.invitados.some(g=>g.id==="r-"+r.id));
+  if(!nuevos.length)return;
+  nuevos.forEach(r=>d.invitados.push({id:"r-"+r.id,nombre:r.nombre,tel:r.tel||"",pases:Math.max(1,r.personas),grupo:"",nota:"",mesa:"",alias:[r.id]}));
+  guardar();toast(nuevos.length===1?nuevos[0].nombre+" se agregó a tu lista":plural(nuevos.length,"invitado nuevo","invitados nuevos")+" en tu lista");
 }
 function estado(g,X){const r=X.por.get(g.id);if(!r)return{k:"wait",t:"Sin respuesta",n:0,r:null};return r.asiste==="si"?{k:"ok",t:"Confirmó",n:r.personas,r}:{k:"no",t:"No asistirá",n:0,r}}
 
@@ -335,8 +344,8 @@ function elegirEvento(){
   EV=S.eventos.find(e=>e.id===(EV&&EV.id))||S.eventos.find(e=>e.id===localStorage.getItem(LS.ev))||S.eventos[0]||null;
   if(!CON||!EV||evSub===EV.id)return;
   subsEv.forEach(f=>f());subsEv=[];evSub=EV.id;const id=EV.id;R={respuestas:[],mensajes:[],fotos:[]};
-  subsEv.push(FB.F.onSnapshot(dref("panel",id),s=>cuandoLibre(()=>{if(pendiente||s.metadata.hasPendingWrites)return;
-    const old=S.datos[id]||{};S.datos[id]=s.exists()?leerJSON(s.data()):{};if(old.inv!==undefined)S.datos[id].inv=old.inv;pintarSiPuedo()}),errFB));
+  subsEv.push(FB.F.onSnapshot(dref("panel",id),s=>cuandoLibre(()=>{if(pendiente||s.metadata.hasPendingWrites){PL[id]=true;return}
+    const old=S.datos[id]||{};S.datos[id]=s.exists()?leerJSON(s.data()):{};if(old.inv!==undefined)S.datos[id].inv=old.inv;PL[id]=true;pintarSiPuedo()}),errFB));
   subsEv.push(FB.F.onSnapshot(dref("invitaciones",id),s=>cuandoLibre(()=>{if(pendiente||s.metadata.hasPendingWrites)return;
     const d=S.datos[id]||(S.datos[id]={});if(s.exists())d.inv=leerJSON(s.data());else delete d.inv;if(TAB==="invitacion"||TAB==="despues")pintarSiPuedo()}),errFB));
   subsEv.push(FB.F.onSnapshot(cref("eventos",id,"respuestas"),q=>{R.respuestas=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),gid:x.gid||"",nombre:x.nombre||"",asiste:x.asiste==="no"?"no":"si",personas:+x.personas||0,alergias:x.alergias||"",tel:x.telefono||"",mensaje:x.mensaje||""}});pintarSiPuedo()},errFB));
@@ -423,6 +432,7 @@ function pintarEventos(){
 function pintar(){
   EV=S.eventos.find(e=>e.id===(EV&&EV.id))||S.eventos.find(e=>e.id===localStorage.getItem(LS.ev))||S.eventos[0]||null;
   if(CON&&EV&&evSub!==EV.id)elegirEvento();
+  autoAdoptar();
   pintarEventos();
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===TAB));
   const m=$("main");
@@ -480,7 +490,7 @@ function vAntes(){
 
   <section class="sec" id="s-inv"><div class="sechead"><div><h2>Invitados</h2><p>Manda a cada quien su invitación personal: así su respuesta llega con su nombre.</p></div>
     <div class="chips"><button class="btn-p btn-s" data-act="nuevoInv">+ Agregar invitado</button><button class="btn-o btn-s" data-act="pegarLista">Pegar una lista</button></div></div>
-    ${X.sueltas.length?`<div class="card" style="margin-bottom:12px;border-color:#c9a45c"><h3>Respuestas de personas que no están en tu lista (${X.sueltas.length})</h3><p class="hint" style="margin-bottom:10px">Llegaron con el enlace general. Agrégalas a tu lista o júntalas con un invitado que ya tengas.</p><div class="list">${X.sueltas.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta">${r.asiste==="si"?`<span class="badge b-ok">Confirmó · ${plural(r.personas,"persona","personas")}</span>`:`<span class="badge b-no">No asistirá</span>`}<span>${fmtDate(r.fecha)}</span>${r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}</div></div><div class="acts"><button class="btn-p btn-s" data-act="adoptar" data-id="${esc(r.id)}">Agregar a la lista</button><button class="btn-o btn-s" data-act="juntar" data-id="${esc(r.id)}">Es de alguien de mi lista</button><button class="btn-x btn-s" data-act="borrarResp" data-id="${esc(r.id)}" aria-label="Borrar respuesta de ${esc(r.nombre)}">Borrar</button></div>${r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`).join("")}</div></div>`:""}
+    ${X.sueltas.length?`<div class="card" style="margin-bottom:12px;border-color:#c9a45c"><h3>Respuestas de personas que no están en tu lista (${X.sueltas.length})</h3><p class="hint" style="margin-bottom:10px">Agrégalas a tu lista o júntalas con un invitado que ya tengas.</p><div class="list">${X.sueltas.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta">${r.asiste==="si"?`<span class="badge b-ok">Confirmó · ${plural(r.personas,"persona","personas")}</span>`:`<span class="badge b-no">No asistirá</span>`}<span>${fmtDate(r.fecha)}</span>${r.alergias?`<span>⚠ ${esc(r.alergias)}</span>`:""}</div></div><div class="acts"><button class="btn-p btn-s" data-act="adoptar" data-id="${esc(r.id)}">Agregar a la lista</button><button class="btn-o btn-s" data-act="juntar" data-id="${esc(r.id)}">Es de alguien de mi lista</button><button class="btn-x btn-s" data-act="borrarResp" data-id="${esc(r.id)}" aria-label="Borrar respuesta de ${esc(r.nombre)}">Borrar</button></div>${r.mensaje?`<p class="quote">“${esc(r.mensaje)}”</p>`:""}</div>`).join("")}</div></div>`:""}
     <div class="tools"><input type="search" id="buscar" placeholder="Buscar invitado…" value="${esc(UI.buscar)}" aria-label="Buscar invitado">
       <div class="chips">${chip("todos","Todos",inv.length)}${chip("ok","Confirmados",conf)}${chip("wait","Sin respuesta",wait)}${chip("no","No vienen",no)}</div></div>
     ${conf?`<div class="chips" style="margin:0 0 10px"><button class="btn-g btn-s" data-act="compartirConf">Compartir lista de confirmados</button></div>`:""}
@@ -805,6 +815,7 @@ function vGuia(){
   <section class="sec"><h3>Preguntas frecuentes</h3>
     <details><summary>¿Se pierde algo si cierro Chelito o cambio de celular?</summary><p>No. Todo queda guardado. En otro celular solo escribes la clave.</p></details>
     <details><summary>¿Qué pasa si alguien confirma dos veces?</summary><p>Se queda su respuesta más reciente; no se duplica.</p></details>
+    <details><summary>¿La lista de invitados se llena sola?</summary><p>Sí. Quien confirma con su enlace personal queda marcado en su lugar, y quien confirma con el enlace general se agrega solo a tu lista con su nombre, sus personas y sus alergias. Tú no tienes que escribir nada.</p></details>
     <details><summary>¿Las respuestas llegan al momento?</summary><p>Sí. Si tienes Chelito abierto, verás cada respuesta, mensaje o foto en cuanto el invitado la mande, sin recargar.</p></details>
     <details><summary>¿Y si un invitado no tiene WhatsApp?</summary><p>Toca <b>Copiar enlace</b> y mándaselo por mensaje normal o correo.</p></details>
     <details><summary>Olvidé la clave o quiero cambiarla</summary><p>Desde un celular que ya tenga Chelito abierto, ve a <b>Evento › Acceso › Cambiar la clave</b>. Los demás celulares tendrán que entrar con la nueva. Si ya no tienes ninguno abierto, pide ayuda a Claude en el chat del proyecto.</p></details>
@@ -838,7 +849,7 @@ function invDlg(g){
     {k:"grupo",label:"Grupo (opcional)",ph:"Ej. Familia, Amigos, Iglesia"},
     {k:"nota",label:"Nota (opcional)",type:"textarea",rows:2}
   ],g,o=>{o.pases=Math.max(1,o.pases||1);if(nuevo){d.invitados.push(Object.assign({id:uid(),mesa:""},o))}else Object.assign(g,o);cambio();toast(nuevo?"Invitado agregado":"Cambios guardados")},
-  nuevo?null:{borrar:()=>{d.invitados=d.invitados.filter(x=>x!==g);delete d.llegadas[g.id];cambio()},borrarTxt:"¿Borrar a "+g.nombre+" de la lista? Su respuesta seguirá guardada."});
+  nuevo?null:{borrar:()=>{d.noAuto=d.noAuto.concat(g.alias||[]);d.invitados=d.invitados.filter(x=>x!==g);delete d.llegadas[g.id];cambio()},borrarTxt:"¿Borrar a "+g.nombre+" de la lista? Su respuesta seguirá guardada."});
 }
 function pegarLista(){
   formDlg("Pegar una lista de invitados",[{k:"t",label:"Un invitado por renglón: Nombre, teléfono, pases",type:"textarea",rows:9,ph:"Familia López, 7821234567, 4\nTía Rosa, 7829876543, 2\nPadre Juan",req:true}],{},o=>{

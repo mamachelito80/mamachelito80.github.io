@@ -12,6 +12,6 @@ window.FIREBASE_CONFIG = {
 // Fotos y videos (Cloudinary, plan gratis). cloudName: el «Cloud name» de la cuenta;
 // uploadPreset: preset sin firmar (Unsigned) llamado "chelito".
 window.CLOUDINARY_CONFIG = {
-  cloudName: "",
+  cloudName: "rf0mbc9t",
   uploadPreset: "chelito"
 };

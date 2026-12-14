@@ -1,0 +1,51 @@
+rules_version = '2';
+// Reglas de seguridad de Chelito (Firestore). Cambia TU-CORREO@gmail.com por tu correo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function dueno() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email == 'TU-CORREO@gmail.com';
+    }
+    function organizador() {
+      return dueno() || (request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email)));
+    }
+    function txt(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
+
+    // Organizadores con acceso (solo el dueño los agrega o quita)
+    match /admins/{correo} { allow read: if organizador(); allow write: if dueno(); }
+    // Datos del panel
+    match /config/{doc} { allow read, write: if organizador(); }
+    match /panel/{evento} { allow read, write: if organizador(); }
+    // Contenido de la invitación: lo lee cualquiera, lo cambian los organizadores
+    match /invitaciones/{evento} { allow read: if true; allow write: if organizador(); }
+
+    // Lo que mandan los invitados: pueden enviar, pero no leer lo de otros
+    match /eventos/{evento}/respuestas/{id} {
+      allow read, delete: if organizador();
+      allow create, update: if request.resource.data.keys().hasOnly(['gid','nombre','asiste','personas','alergias','telefono','mensaje','fecha'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0
+        && txt(request.resource.data, 'nombre', 120) && txt(request.resource.data, 'gid', 40)
+        && request.resource.data.asiste in ['si', 'no']
+        && request.resource.data.personas is int && request.resource.data.personas >= 0 && request.resource.data.personas <= 30
+        && txt(request.resource.data, 'alergias', 300) && txt(request.resource.data, 'telefono', 30)
+        && txt(request.resource.data, 'mensaje', 2000) && request.resource.data.fecha is timestamp;
+    }
+    match /eventos/{evento}/mensajes/{id} {
+      allow read, delete: if organizador();
+      allow create: if request.resource.data.keys().hasOnly(['nombre','mensaje','fecha'])
+        && request.resource.data.mensaje is string && request.resource.data.mensaje.size() > 0
+        && txt(request.resource.data, 'mensaje', 2000) && txt(request.resource.data, 'nombre', 120)
+        && request.resource.data.fecha is timestamp;
+    }
+    match /eventos/{evento}/fotos/{id} {
+      allow read, delete: if organizador();
+      allow create: if request.resource.data.keys().hasOnly(['nombre','ruta','url','fecha'])
+        && txt(request.resource.data, 'nombre', 120) && request.resource.data.ruta is string
+        && request.resource.data.ruta.matches('chelito/' + evento + '/invitados/.+')
+        && request.resource.data.url is string && request.resource.data.url.size() < 1000
+        && request.resource.data.url.matches('https://res[.]cloudinary[.]com/.+')
+        && request.resource.data.fecha is timestamp;
+    }
+  }
+}

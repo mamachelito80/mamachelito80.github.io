@@ -688,8 +688,8 @@ $("pSend").addEventListener("click",async()=>{const fs=[...$("pFiles").files].fi
   $("pOk").innerHTML=ok?`<h3 style="font-size:26px;margin-bottom:6px;color:var(--head)">¡Gracias!</h3><p style="margin:0">Recibimos ${ok} foto${ok>1?"s":""}.${ok<fs.length?" Algunas no se pudieron subir; intenta de nuevo.":""}</p>`:`<p style="margin:0">No se pudieron subir. Revisa tu internet e intenta de nuevo.</p>`;$("pOk").classList.add("on")});
 ["input","change"].forEach(ev=>{bMsg.addEventListener(ev,()=>{$("bSend").href=bLink()});$("bName").addEventListener(ev,()=>{$("bSend").href=bLink()})});
 
-// Música: vals original sintetizado (sin archivos)
-const Music=(()=>{let ctx=null,master=null,wet=null,timer=null,next=0,step=0,on=true,playing=false;
+// Música: si junto a index.html está mananitas.mp3 (grabación propia de mariachi) suena ese archivo; si no, Las Mañanitas sintetizadas
+const Music=(()=>{let fileOk=false,fileOn=false;const A=new Audio();A.loop=true;A.preload="auto";A.addEventListener("canplay",()=>{fileOk=true});A.src="mananitas.mp3";let ctx=null,master=null,wet=null,timer=null,next=0,step=0,on=true,playing=false;
   const mid=n=>440*Math.pow(2,(n-69)/12);
   // Las Mañanitas (tradicional, dominio público), Sol mayor, 3/4, estilo mariachi sintetizado
   const N={re:62,mi:64,fa:66,sol:67,la:69,si:71,do:72};
@@ -710,23 +710,23 @@ const Music=(()=>{let ctx=null,master=null,wet=null,timer=null,next=0,step=0,on=
     chs.forEach((c,b)=>{const C=CH[c],t0=(k*12+1+b*3)*B;
       ev.push({t:t0,f:mid(C.b[0]),d:B*1.5,i:"gn",v:.3});          // guitarrón
       ev.push({t:t0+2*B,f:mid(C.b[1]),d:B*.9,i:"gn",v:.2});
-      [1,2].forEach(q=>ev.push({t:t0+q*B,ch:C.t,d:B*.5,i:"vh",v:.05}))})}); // vihuela
+      [1,2].forEach(q=>ev.push({t:t0+q*B,ch:q===2?C.t.slice().reverse():C.t,d:B*.5,i:"vh",v:.06}))})}); // vihuela
   ev.sort((a,b)=>a.t-b.t);const LEN=48*B;
   function env(g,at,a,peak,d,rel){g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(peak,at+a);g.gain.setValueAtTime(peak,at+Math.max(a,d-.04));g.gain.exponentialRampToValueAtTime(.0005,at+d+rel)}
   function out(node){node.connect(master);node.connect(wet)}
   function voice(e,at){
     if(e.i==="tp"||e.i==="vn"){const g=ctx.createGain(),lp=ctx.createBiquadFilter();lp.type="lowpass";
       const det=e.i==="vn"?[-9,0,9]:[-4,4];const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=e.i==="vn"?6:5.4;lg.gain.setValueAtTime(0,at);lg.gain.linearRampToValueAtTime(e.f*.006,at+.25);lfo.connect(lg);
-      det.forEach(c=>{const o=ctx.createOscillator();o.type="sawtooth";o.frequency.value=e.f;o.detune.value=c;lg.connect(o.frequency);o.connect(lp);o.start(at);o.stop(at+e.d+.35)});
-      if(e.i==="tp"){lp.frequency.setValueAtTime(700,at);lp.frequency.linearRampToValueAtTime(3200,at+.05);lp.frequency.exponentialRampToValueAtTime(1800,at+e.d);lp.Q.value=2;env(g,at,.03,e.v,e.d,.12)}
+      det.forEach(c=>{const o=ctx.createOscillator();o.type="sawtooth";o.frequency.setValueAtTime(e.i==="tp"?e.f*.97:e.f,at);o.frequency.linearRampToValueAtTime(e.f,at+.05);o.detune.value=c;lg.connect(o.frequency);o.connect(lp);o.start(at);o.stop(at+e.d+.35)});
+      if(e.i==="tp"){lp.frequency.setValueAtTime(600,at);lp.frequency.linearRampToValueAtTime(3800,at+.06);lp.frequency.exponentialRampToValueAtTime(1800,at+e.d);lp.Q.value=2;env(g,at,.03,e.v,e.d,.12)}
       else{lp.frequency.value=4200;env(g,at,.09,e.v,e.d,.25)}
       lfo.start(at);lfo.stop(at+e.d+.35);lp.connect(g);out(g)}
     else if(e.i==="gn"){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();o.type="triangle";o2.type="sawtooth";o.frequency.value=o2.frequency.value=e.f;lp.type="lowpass";lp.frequency.setValueAtTime(900,at);lp.frequency.exponentialRampToValueAtTime(250,at+.3);
       const g2=ctx.createGain();g2.gain.value=.35;o.connect(lp);o2.connect(g2).connect(lp);lp.connect(g);g.gain.setValueAtTime(e.v,at);g.gain.exponentialRampToValueAtTime(.001,at+e.d+.2);o.start(at);o2.start(at);o.stop(at+e.d+.25);o2.stop(at+e.d+.25);out(g)}
-    else if(e.i==="vh"){e.ch.forEach((n,k)=>{const s=at+k*.014,o=ctx.createOscillator(),g=ctx.createGain(),bp=ctx.createBiquadFilter();o.type="square";o.frequency.value=mid(n);bp.type="bandpass";bp.frequency.value=mid(n)*2.2;bp.Q.value=1.2;
+    else if(e.i==="vh"){e.ch.forEach((n,k)=>{const s=at+k*.011,o=ctx.createOscillator(),g=ctx.createGain(),bp=ctx.createBiquadFilter();o.type="square";o.frequency.value=mid(n);bp.type="bandpass";bp.frequency.value=mid(n)*2.2;bp.Q.value=1.2;
       g.gain.setValueAtTime(e.v,s);g.gain.exponentialRampToValueAtTime(.0005,s+.22);o.connect(bp).connect(g);out(g);o.start(s);o.stop(s+.25)})}}
   function sched(){while(true){const e=ev[step%ev.length],loop=Math.floor(step/ev.length),at=next+loop*LEN+e.t;if(at>ctx.currentTime+.6)break;if(at>=ctx.currentTime-.05)voice(e,at);step++}}
-  return{start(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=on?.8:0;
+  return{start(){try{if(fileOk&&!fileOn){fileOn=true;A.muted=!on;A.currentTime=0;A.play().catch(()=>{fileOn=false})}if(fileOn){return}if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=on?.8:0;
         const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;
         const rv=ctx.createConvolver(),len=ctx.sampleRate*1.6,buf=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}rv.buffer=buf;
         wet=ctx.createGain();wet.gain.value=.22;wet.connect(rv).connect(master);
@@ -734,8 +734,8 @@ const Music=(()=>{let ctx=null,master=null,wet=null,timer=null,next=0,step=0,on=
         // las voces van a "master" (seco) y "wet" (sala)
         next=ctx.currentTime+.4;step=0}
       ctx.resume();if(!playing){playing=true;timer=setInterval(sched,150);sched()}}catch(e){}},
-    stop(){if(timer){clearInterval(timer);timer=null}playing=false;try{ctx&&ctx.suspend()}catch(e){}},
-    toggle(){on=!on;try{master&&master.gain.setTargetAtTime(on?.8:0,ctx.currentTime,.15)}catch(e){}return on}}})();
+    stop(){if(fileOn){A.pause();fileOn=false}if(timer){clearInterval(timer);timer=null}playing=false;try{ctx&&ctx.suspend()}catch(e){}},
+    toggle(){on=!on;A.muted=!on;try{master&&master.gain.setTargetAtTime(on?.8:0,ctx.currentTime,.15)}catch(e){}return on}}})();
 $("musicBtn").addEventListener("click",()=>{const on=Music.toggle();$("musicBtn").textContent=on?"♪ Música":"♪ Sin música";$("musicBtn").setAttribute("aria-pressed",on)});
 
 // Lluvia de pétalos y destellos dorados

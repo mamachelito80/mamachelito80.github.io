@@ -689,7 +689,7 @@ $("pSend").addEventListener("click",async()=>{const fs=[...$("pFiles").files].fi
 ["input","change"].forEach(ev=>{bMsg.addEventListener(ev,()=>{$("bSend").href=bLink()});$("bName").addEventListener(ev,()=>{$("bSend").href=bLink()})});
 
 // Música: si junto a index.html está mananitas.mp3 (grabación propia de mariachi) suena ese archivo; si no, Las Mañanitas sintetizadas
-const Music=(()=>{let fileOk=false,fileOn=false;const A=new Audio();A.loop=true;A.preload="auto";A.addEventListener("canplay",()=>{fileOk=true});A.src="mananitas.mp3";let ctx=null,master=null,wet=null,timer=null,next=0,step=0,on=true,playing=false;
+const Music=(()=>{let fileBad=false,fileOn=false,wantOn=false;const A=new Audio();A.loop=true;A.preload="auto";A.addEventListener("error",()=>{fileBad=true;fileOn=false;if(wantOn)synthStart()});A.src="mananitas.mp3";let ctx=null,master=null,wet=null,timer=null,next=0,step=0,on=true,playing=false;
   const mid=n=>440*Math.pow(2,(n-69)/12);
   // Las Mañanitas (tradicional, dominio público), Sol mayor, 3/4, estilo mariachi sintetizado
   const N={re:62,mi:64,fa:66,sol:67,la:69,si:71,do:72};
@@ -726,15 +726,16 @@ const Music=(()=>{let fileOk=false,fileOn=false;const A=new Audio();A.loop=true;
     else if(e.i==="vh"){e.ch.forEach((n,k)=>{const s=at+k*.011,o=ctx.createOscillator(),g=ctx.createGain(),bp=ctx.createBiquadFilter();o.type="square";o.frequency.value=mid(n);bp.type="bandpass";bp.frequency.value=mid(n)*2.2;bp.Q.value=1.2;
       g.gain.setValueAtTime(e.v,s);g.gain.exponentialRampToValueAtTime(.0005,s+.22);o.connect(bp).connect(g);out(g);o.start(s);o.stop(s+.25)})}}
   function sched(){while(true){const e=ev[step%ev.length],loop=Math.floor(step/ev.length),at=next+loop*LEN+e.t;if(at>ctx.currentTime+.6)break;if(at>=ctx.currentTime-.05)voice(e,at);step++}}
-  return{start(){try{if(fileOk&&!fileOn){fileOn=true;A.muted=!on;A.currentTime=0;A.play().catch(()=>{fileOn=false})}if(fileOn){return}if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=on?.8:0;
+  function synthStart(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=on?.8:0;
         const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;
         const rv=ctx.createConvolver(),len=ctx.sampleRate*1.6,buf=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}rv.buffer=buf;
         wet=ctx.createGain();wet.gain.value=.22;wet.connect(rv).connect(master);
         master.connect(comp).connect(ctx.destination);
         // las voces van a "master" (seco) y "wet" (sala)
         next=ctx.currentTime+.4;step=0}
-      ctx.resume();if(!playing){playing=true;timer=setInterval(sched,150);sched()}}catch(e){}},
-    stop(){if(fileOn){A.pause();fileOn=false}if(timer){clearInterval(timer);timer=null}playing=false;try{ctx&&ctx.suspend()}catch(e){}},
+      ctx.resume();if(!playing){playing=true;timer=setInterval(sched,150);sched()}}catch(e){}}
+  return{start(){wantOn=true;if(!fileBad){try{A.muted=!on;A.currentTime=0;const pr=A.play();fileOn=true;if(pr&&pr.catch)pr.catch(()=>{fileBad=true;fileOn=false;if(wantOn)synthStart()});return}catch(e){fileBad=true}}synthStart()},
+    stop(){wantOn=false;if(fileOn){A.pause();fileOn=false}if(timer){clearInterval(timer);timer=null}playing=false;try{ctx&&ctx.suspend()}catch(e){}},
     toggle(){on=!on;A.muted=!on;try{master&&master.gain.setTargetAtTime(on?.8:0,ctx.currentTime,.15)}catch(e){}return on}}})();
 $("musicBtn").addEventListener("click",()=>{const on=Music.toggle();$("musicBtn").textContent=on?"♪ Música":"♪ Sin música";$("musicBtn").setAttribute("aria-pressed",on)});
 

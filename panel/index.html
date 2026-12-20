@@ -653,12 +653,52 @@ function subirArchivo(blob,nombre,prog){
     x.onerror=()=>no(new Error("red"));x.send(f)});
 }
 function elegir(accept,multiple){return new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept=accept;i.multiple=!!multiple;i.onchange=()=>ok([...i.files]);i.click()})}
+// Editor de encuadre: mover y acercar/alejar la foto dentro de un marco
+function editarFoto(blob,titulo){return new Promise(ok=>{
+  const url=URL.createObjectURL(blob),im=new Image();
+  im.onerror=()=>{URL.revokeObjectURL(url);ok(blob)};
+  im.onload=()=>{
+    const d=document.createElement("dialog");d.id="dlgFoto";
+    d.innerHTML=`<form method="dialog" style="gap:10px"><h2>${esc(titulo||"Encuadrar foto")}</h2>
+      <div class="chips" id="efR"><button type="button" class="btn-o" data-r="0">Completa</button><button type="button" class="btn-o" data-r="0.75">Vertical 3:4</button><button type="button" class="btn-o" data-r="1">Cuadrada</button><button type="button" class="btn-o" data-r="1.3333">Horizontal 4:3</button></div>
+      <div id="efS" style="position:relative;touch-action:none;background:#2a0814;border-radius:8px;overflow:hidden;margin:auto"><canvas style="display:block;width:100%;height:100%"></canvas></div>
+      <label for="efZ">Acercar</label><input type="range" id="efZ" min="0" max="100" value="0">
+      <p class="hint">Arrastra para mover la foto. Pellizca, usa la barra o la rueda para acercar o alejar. «Completa» la deja sin recortar.</p>
+      <div class="dacts"><button value="cancel" class="btn-o" formnovalidate>Omitir foto</button><button value="ok" class="btn-p" id="efOk">Usar</button></div></form>`;
+    document.body.appendChild(d);
+    const st=d.querySelector("#efS"),cv=st.querySelector("canvas"),cx=cv.getContext("2d"),z=d.querySelector("#efZ"),bs=[...d.querySelectorAll("#efR button")];
+    let r=0,W=0,H=0,sc=1,mn=1,mx=1,x=0,y=0,ps=new Map(),dd=1,s0=1,res=blob;
+    const iw=im.naturalWidth,ih=im.naturalHeight;
+    function setR(v){r=v;const sw=Math.min(d.clientWidth-40||480,520),mh=Math.round(innerHeight*.45);
+      let w=sw,h=r?w/r:w*ih/iw;if(h>mh){h=mh;w=r?h*r:h*iw/ih}
+      st.style.width=w+"px";st.style.height=h+"px";W=cv.width=Math.round(w*2);H=cv.height=Math.round(h*2);
+      mn=Math.min(W/iw,H/ih);mx=Math.max(W/iw,H/ih)*5;sc=r?Math.max(W/iw,H/ih):mn;x=(W-iw*sc)/2;y=(H-ih*sc)/2;
+      bs.forEach(b=>{const on=+b.dataset.r===r;b.classList.toggle("btn-p",on);b.classList.toggle("btn-o",!on)});draw();sync()}
+    function sync(){z.value=Math.round(100*Math.log(sc/mn)/Math.log(mx/mn))||0}
+    function cl(){const w=iw*sc,h=ih*sc;x=w<=W?(W-w)/2:Math.min(0,Math.max(W-w,x));y=h<=H?(H-h)/2:Math.min(0,Math.max(H-h,y))}
+    function draw(){cl();cx.fillStyle="#fff8ee";cx.fillRect(0,0,W,H);cx.drawImage(im,x,y,iw*sc,ih*sc)}
+    function zoom(px,py,n){n=Math.min(mx,Math.max(mn,n));x=px-(px-x)*n/sc;y=py-(py-y)*n/sc;sc=n;draw();sync()}
+    const pos=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height]};
+    cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ps.set(e.pointerId,pos(e));if(ps.size===2){const[a,b]=[...ps.values()];dd=Math.hypot(a[0]-b[0],a[1]-b[1])||1;s0=sc}};
+    cv.onpointermove=e=>{if(!ps.has(e.pointerId))return;const o=ps.get(e.pointerId),n=pos(e);ps.set(e.pointerId,n);
+      if(ps.size===2){const[a,b]=[...ps.values()];zoom((a[0]+b[0])/2,(a[1]+b[1])/2,s0*Math.hypot(a[0]-b[0],a[1]-b[1])/dd)}else{x+=n[0]-o[0];y+=n[1]-o[1];draw()}};
+    cv.onpointerup=cv.onpointercancel=e=>ps.delete(e.pointerId);
+    cv.onwheel=e=>{e.preventDefault();const p=pos(e);zoom(p[0],p[1],sc*(e.deltaY<0?1.12:1/1.12))};
+    z.oninput=()=>zoom(W/2,H/2,mn*Math.pow(mx/mn,z.value/100));
+    bs.forEach(b=>b.onclick=()=>setR(+b.dataset.r));
+    d.onclose=()=>{URL.revokeObjectURL(url);d.remove();ok(d.returnValue==="ok"?res:null)};
+    d.querySelector("#efOk").onclick=e=>{if(!r&&sc===mn){res=blob;return}
+      e.preventDefault();const k=Math.min(1,1600/Math.max(W,H)),o=document.createElement("canvas");o.width=Math.round(W*k);o.height=Math.round(H*k);
+      const c=o.getContext("2d");c.fillStyle="#fff8ee";c.fillRect(0,0,o.width,o.height);c.drawImage(im,x*k,y*k,iw*sc*k,ih*sc*k);
+      o.toBlob(b=>{res=b||blob;d.close("ok")},"image/jpeg",.9)};
+    d.showModal();setR(0);
+  }; im.src=url})}
 async function subirFotos(multiple){
   if(!CON){toast(MODO==="demo"?"En modo de prueba no se pueden subir fotos.":"Primero entra con la clave.");return[]}
   if(!CLD){toast("Falta conectar Cloudinary (mira la Guía).");return[]}
   const fs=(await elegir("image/*",multiple)).filter(f=>/^image\//.test(f.type));const out=[];
   for(let i=0;i<fs.length;i++){setSync(`Subiendo foto ${i+1} de ${fs.length}…`);
-    try{out.push(await subirArchivo(await aJpeg(fs[i],1600),fs[i].name.replace(/\.\w+$/,"")+".jpg"))}catch(e){console.error(e);toast("No se pudo subir "+fs[i].name)}}
+    try{const bl=await editarFoto(await aJpeg(fs[i],2400),fs.length>1?`Encuadrar foto ${i+1} de ${fs.length}`:"Encuadrar foto");if(!bl)continue;out.push(await subirArchivo(bl,fs[i].name.replace(/\.\w+$/,"")+".jpg"))}catch(e){console.error(e);toast("No se pudo subir "+fs[i].name)}}
   setSync(out.length?plural(out.length,"foto subida","fotos subidas")+" ✓":"");return out;
 }
 function vInvitacion(){
@@ -689,7 +729,7 @@ function vInvitacion(){
   <section class="sec" id="i-rec"><div class="sechead"><div><h2>Recuerdos (galería)</h2><p>${plural(photos.length,"foto","fotos")}. Usa las flechas para cambiar el orden.</p></div>
     <div class="chips"><button class="btn-p btn-s" data-act="galSubir">+ Subir fotos</button>${i.photos?`<button class="btn-o btn-s" data-act="invRestaurar" data-k="photos">Volver a la original</button>`:""}</div></div>
     <div class="gedit${ch("photos")}">${photos.length?photos.map((p,n)=>`<figure><div class="im">${p.src?`<img src="${esc(p.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:"Foto pendiente"}</div><figcaption>${esc(p.cap||"Sin pie de foto")}</figcaption>
-      <div class="chips"><button class="btn-o" data-act="galMover" data-n="${n}" data-d="-1" aria-label="Mover antes" ${n?"":"disabled"}>←</button><button class="btn-o" data-act="galMover" data-n="${n}" data-d="1" aria-label="Mover después" ${n<photos.length-1?"":"disabled"}>→</button><button class="btn-o" data-act="galFoto" data-n="${n}">${p.src?"Cambiar":"Poner foto"}</button><button class="btn-o" data-act="galPie" data-n="${n}">Pie</button><button class="btn-x" data-act="galQuitar" data-n="${n}">Quitar</button></div></figure>`).join(""):`<div class="empty">Sin fotos. La sección no se mostrará.</div>`}</div>
+      <div class="chips"><button class="btn-o" data-act="galMover" data-n="${n}" data-d="-1" aria-label="Mover antes" ${n?"":"disabled"}>←</button><button class="btn-o" data-act="galMover" data-n="${n}" data-d="1" aria-label="Mover después" ${n<photos.length-1?"":"disabled"}>→</button>${p.src?`<button class="btn-o" data-act="galEncuadre" data-n="${n}">Encuadrar</button>`:""}<button class="btn-o" data-act="galFoto" data-n="${n}">${p.src?"Cambiar":"Poner foto"}</button><button class="btn-o" data-act="galPie" data-n="${n}">Pie</button><button class="btn-x" data-act="galQuitar" data-n="${n}">Quitar</button></div></figure>`).join(""):`<div class="empty">Sin fotos. La sección no se mostrará.</div>`}</div>
   </section>
 
   <section class="sec" id="i-vid"><div class="sechead"><div><h2>Video de la familia</h2><p>${esc(videoInfo(video))}</p></div>
@@ -736,6 +776,7 @@ async function accionInv(a,t){
     case"invRestaurar":if(confirm("¿Volver a la versión original de esta parte?")){delete inv()[t.dataset.k];cambio()}break;
     case"galSubir":{const src=await subirFotos(true);if(src.length){const ph=invVal("photos")||[];src.forEach(s=>ph.push({src:s,cap:""}));setLista("photos",ph)}break}
     case"galFoto":{const [s1]=await subirFotos(false);if(s1){const ph=invVal("photos");ph[n].src=s1;setLista("photos",ph)}break}
+    case"galEncuadre":{if(!CON||!CLD){toast("Primero entra con la clave.");break}const ph=invVal("photos");try{const b=await (await fetch(ph[n].src)).blob(),nb=await editarFoto(b,"Encuadrar foto");if(nb&&nb!==b){setSync("Subiendo foto…");ph[n].src=await subirArchivo(nb,"foto.jpg");setSync("");setLista("photos",ph)}}catch(e){console.error(e);setSync("");toast("No se pudo abrir esa foto para encuadrarla.")}break}
     case"galPie":{const ph=invVal("photos");formDlg("Pie de foto",[{k:"cap",label:"Texto debajo de la foto",ph:"Ej. Su juventud"}],ph[n],o=>{ph[n].cap=o.cap;setLista("photos",ph)});break}
     case"galMover":{const ph=invVal("photos"),d=+t.dataset.d;[ph[n],ph[n+d]]=[ph[n+d],ph[n]];setLista("photos",ph);break}
     case"galQuitar":if(confirm("¿Quitar esta foto de la galería?")){const ph=invVal("photos");ph.splice(n,1);setLista("photos",ph)}break;

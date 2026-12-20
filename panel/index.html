@@ -353,7 +353,7 @@ function elegirEvento(){
   subsEv.push(FB.F.onSnapshot(dref("invitaciones",id),s=>cuandoLibre(()=>{if(pendiente||s.metadata.hasPendingWrites)return;
     const d=S.datos[id]||(S.datos[id]={});if(s.exists())d.inv=leerJSON(s.data());else delete d.inv;if(TAB==="invitacion"||TAB==="despues")pintarSiPuedo()}),errFB));
   subsEv.push(FB.F.onSnapshot(cref("eventos",id,"respuestas"),q=>{R.respuestas=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),gid:x.gid||"",nombre:x.nombre||"",asiste:x.asiste==="no"?"no":"si",personas:+x.personas||0,alergias:x.alergias||"",tel:x.telefono||"",mensaje:x.mensaje||""}});pintarSiPuedo()},errFB));
-  subsEv.push(FB.F.onSnapshot(cref("eventos",id,"mensajes"),q=>{R.mensajes=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",mensaje:x.mensaje||""}});pintarSiPuedo()},errFB));
+  subsEv.push(FB.F.onSnapshot(cref("eventos",id,"mensajes"),q=>{R.mensajes=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",mensaje:x.mensaje||"",publico:x.publico===true}});pintarSiPuedo()},errFB));
   subsEv.push(FB.F.onSnapshot(cref("eventos",id,"fotos"),q=>{R.fotos=q.docs.map(d=>{const x=d.data();return{id:d.id,fecha:fechaISO(x.fecha),nombre:x.nombre||"",url:x.url||"",ruta:x.ruta||""}}).sort((a,b)=>a.fecha.localeCompare(b.fecha));pintarSiPuedo()},errFB));
 }
 // Entrada con clave (sin correo): por dentro es una cuenta fija de Firebase cuya contraseña es la clave.
@@ -379,7 +379,7 @@ async function enviar(){
   pendiente=null;if(!EV)return;
   const id=EV.id,d=Object.assign({},D()),inv=d.inv||{};delete d.inv;
   try{
-    await Promise.all([FB.F.setDoc(dref("config","eventos"),{eventos:JSON.parse(JSON.stringify(S.eventos))}),FB.F.setDoc(dref("panel",id),{json:JSON.stringify(d)}),FB.F.setDoc(dref("invitaciones",id),{json:JSON.stringify(inv)})]);
+    await Promise.all([FB.F.setDoc(dref("config","eventos"),{eventos:JSON.parse(JSON.stringify(S.eventos))}),FB.F.setDoc(dref("panel",id),{json:JSON.stringify(d)}),FB.F.setDoc(dref("invitaciones",id),{json:JSON.stringify(inv),album:inv.album===true})]);
     if(!pendiente)setSync("Guardado ✓");
   }catch(e){if(e.code==="permission-denied")errFB(e);else setSync("No se guardó, revisa tu internet",true)}
 }
@@ -570,7 +570,7 @@ function personasDe(g,X){const s=estado(g,X);return s.k==="ok"?s.n:(+g.pases||1)
 function librMensajes(){
   const X=cruzar(),out=[];
   [...X.por.values(),...X.sueltas].forEach(r=>{if(r.mensaje)out.push({key:"r"+r.id,nombre:r.nombre,texto:r.mensaje,fecha:r.fecha,src:"Confirmación",col:"respuestas",id:r.id})});
-  mensajes().forEach(m=>out.push({key:"m"+m.id,nombre:m.nombre||"Anónimo",texto:m.mensaje,fecha:m.fecha,src:"Libro de mensajes",col:"mensajes",id:m.id}));
+  mensajes().forEach(m=>out.push({key:"m"+m.id,nombre:m.nombre||"Anónimo",texto:m.mensaje,fecha:m.fecha,src:"Libro de mensajes",col:"mensajes",id:m.id,publico:m.publico}));
   return out.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
 }
 /* ---------------- NOTAS ---------------- */
@@ -604,8 +604,10 @@ function vDespues(){
   <div class="jump"><a href="#s-lib">Libro de mensajes</a><a href="#s-fot">Fotos</a><a href="#s-gra">Agradecimientos</a></div>
   <section class="sec" id="s-lib"><div class="sechead"><div><h2>Libro de mensajes</h2><p>${plural(libro.length,"mensaje","mensajes")} para ${esc(EV.festejada||"la festejada")}. Los que ocultes no salen al imprimir.</p></div>
     ${libro.length?`<button class="btn-p btn-s" data-act="imprimirLibro">Imprimir o guardar en PDF (${visibles})</button>`:""}</div>
+    <div class="leaf" style="margin-bottom:12px"><p style="font-size:19px"><b>Álbum de dedicatorias</b> (página aparte para los invitados).<br>${inv().album?"Está <b>abierto</b>: cada invitado puede leer las dedicatorias que tengan «En el álbum».":"Está <b>cerrado</b>: cada invitado solo ve su propio mensaje en la invitación."}</p>
+      <div class="chips"><button class="${inv().album?"btn-o":"btn-p"} btn-s" data-act="albumToggle">${inv().album?"Cerrar el álbum":"Abrir el álbum"}</button><a class="btn-o btn-s" target="_blank" rel="noopener" href="${esc(new URL("../album.html?e="+encodeURIComponent(EV.id),location.href).href)}" style="text-decoration:none">Ver el álbum</a></div></div>
     <div class="book">${libro.length?libro.map(m=>`<div class="leaf${d.ocultos[m.key]?" off":""}"><p>${esc(m.texto)}</p><div class="by">${esc(m.nombre)}</div><div class="src">${esc(m.src)} · ${fmtDate(m.fecha)}</div>
-      <div class="chips" style="margin-top:8px"><button class="btn-o btn-s" data-act="ocultar" data-key="${esc(m.key)}">${d.ocultos[m.key]?"Mostrar en el libro":"Ocultar del libro"}</button>${m.col==="mensajes"?`<button class="btn-x btn-s" data-act="borrarMsg" data-id="${esc(m.id)}">Borrar</button>`:""}</div></div>`).join(""):`<div class="empty">Aún no hay mensajes. Llegan solos cuando los invitados escriben en la invitación.</div>`}</div>
+      <div class="chips" style="margin-top:8px">${m.col==="mensajes"?`<button class="${m.publico?"btn-g":"btn-o"} btn-s" data-act="albumMsg" data-id="${esc(m.id)}">${m.publico?"✓ En el álbum (quitar)":"Poner en el álbum"}</button>`:""}<button class="btn-o btn-s" data-act="ocultar" data-key="${esc(m.key)}">${d.ocultos[m.key]?"Mostrar en el libro":"Ocultar del libro"}</button>${m.col==="mensajes"?`<button class="btn-x btn-s" data-act="borrarMsg" data-id="${esc(m.id)}">Borrar</button>`:""}</div></div>`).join(""):`<div class="empty">Aún no hay mensajes. Llegan solos cuando los invitados escriben en la invitación.</div>`}</div>
   </section>
   <section class="sec" id="s-fot"><div class="sechead"><div><h2>Fotos de los invitados</h2><p>${plural(fs.length,"foto","fotos")}. Toca una foto para abrirla en grande y descargarla.</p></div></div>
     ${fs.length?`<p class="hint" style="margin:0 0 8px">Toca <b>Poner en Recuerdos</b> para que una foto aparezca en la galería de la invitación.</p><div class="photos">${fs.map(f=>{const src=f.url,en=(invVal("photos")||[]).some(p=>p.src===src);return`<div class="pwrap"><a href="${esc(f.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="Foto de ${esc(f.nombre)}" src="${esc(f.url)}"><span>${esc(f.nombre)}</span></a><button class="${en?"btn-g":"btn-o"}" data-act="fotoRecuerdo" data-src="${esc(src)}" data-nombre="${esc(f.nombre)}">${en?"✓ En Recuerdos (quitar)":"Poner en Recuerdos"}</button></div>`}).join("")}</div>`:`<div class="empty">Aún no hay fotos. Los invitados pueden subirlas desde la invitación, en «Comparte tus fotos».</div>`}
@@ -1002,6 +1004,9 @@ document.addEventListener("click",e=>{
     case"editMesa":mesaDlg(d.mesas.find(m=>m.id===id));break;
     case"quitarMesa":G().mesa="";cambio();break;
     case"imprimirMesas":{const X=cruzar();imprimir(`<h1>${esc(EV.nombre)}</h1><p class="s">Acomodo de mesas</p>`+d.mesas.map(m=>`<div class="mesa"><h2>${esc(m.nombre)}</h2><table><tr><th>Invitado</th><th>Personas</th></tr>${d.invitados.filter(g=>g.mesa===m.id).map(g=>`<tr><td>${esc(g.nombre)}</td><td>${personasDe(g,X)}</td></tr>`).join("")}</table></div>`).join(""));break}
+    case"albumToggle":{inv().album=!inv().album;cambio();break}
+    case"albumMsg":{const m=R.mensajes.find(x=>x.id===t.dataset.id);if(!m)break;if(!CON){m.publico=!m.publico;guardar();pintar();break}
+      FB.F.updateDoc(dref("eventos",EV.id,"mensajes",m.id),{publico:!m.publico}).catch(()=>toast("No se pudo cambiar. ¿Ya publicaste las reglas nuevas de Firestore?"));break}
     case"ocultar":{const k=t.dataset.key;if(d.ocultos[k])delete d.ocultos[k];else d.ocultos[k]=true;cambio();break}
     case"borrarMsg":borrarDoc("mensajes",id);break;
     case"imprimirLibro":imprimir(`<h1>Para ${esc(EV.festejada||EV.nombre)}</h1><p class="s">Mensajes de cariño · ${esc(EV.nombre)}</p>`+librMensajes().filter(m=>!d.ocultos[m.key]).map(m=>`<div class="pm"><p>${esc(m.texto)}</p><b>${esc(m.nombre)}</b></div>`).join(""));break;

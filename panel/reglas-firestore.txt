@@ -36,9 +36,15 @@ service cloud.firestore {
         && txt(request.resource.data, 'alergias', 300) && txt(request.resource.data, 'telefono', 30)
         && txt(request.resource.data, 'mensaje', 2000) && request.resource.data.fecha is timestamp;
     }
+    // Dedicatorias: el organizador lee todas. Los invitados solo leen las marcadas «publico» y solo
+    // cuando el organizador abre el álbum (campo album de la invitación).
     match /eventos/{evento}/mensajes/{id} {
-      allow read, delete: if organizador();
-      allow create: if request.resource.data.keys().hasOnly(['nombre','mensaje','fecha'])
+      allow read: if organizador()
+        || (resource.data.publico == true
+            && get(/databases/$(database)/documents/invitaciones/$(evento)).data.album == true);
+      allow delete, update: if organizador();
+      allow create: if request.resource.data.keys().hasOnly(['nombre','mensaje','fecha','publico'])
+        && (!('publico' in request.resource.data) || request.resource.data.publico is bool)
         && request.resource.data.mensaje is string && request.resource.data.mensaje.size() > 0
         && txt(request.resource.data, 'mensaje', 2000) && txt(request.resource.data, 'nombre', 120)
         && request.resource.data.fecha is timestamp;

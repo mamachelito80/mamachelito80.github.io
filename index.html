@@ -437,6 +437,7 @@ footer b{display:block;font:400 44px/1.2 "Great Vibes",cursive;color:var(--gold2
   <ol class="fam" id="fam"></ol>
   <p class="joy" data-t="familiaTodos">Con sus nueras, yernos, nietos, bisnietos, hermanos, sobrinos y primos, que se unen con alegría a esta celebración.</p>
   <p class="angel card" id="angelBox"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#lrose"/></svg><span data-t="familiaCielo">En el cielo la acompañan su amado esposo <b>Juan José Sánchez Pérez</b> y su angelito <b>Misael</b>, que siempre viven en su corazón.</span></p>
+  <p class="angel card" id="angelBox2"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#lrose"/></svg><span data-t="familiaCielo2">Y en su vida familiar hay otras personas que también se fueron, pero nunca del todo pues, siguen presentes y segurán entre nosotros: Si yerno <b>Daniel Vázquez Aguiñaga</b>, y sus amados padres <b>Don Pedro Rodríguez</b> y <b>Doña Blasa Palomo</b>.</span></p>
 </section>
 
 <section class="band alt" aria-labelledby="t-video" data-sec="video">
@@ -601,6 +602,10 @@ function aplicar(){
   document.querySelectorAll("[data-t]").forEach(el=>{const v=EV.textos[el.dataset.t];
     if(typeof v!=="string"){el.innerHTML=DEF[el.dataset.t];el.style.display=""}
     else if(!v.trim())el.style.display="none";else{el.innerHTML=fmtT(v);el.style.display=""}});
+  // Textos guardados antes de separar en dos tarjetas: el párrafo después de la línea en blanco pasa a la segunda
+  {const c=EV.textos.familiaCielo,c2=EV.textos.familiaCielo2;
+   if(typeof c==="string"&&typeof c2!=="string"){const m=c.trim().split(/\n\s*\n/);if(m.length>1){document.querySelector('[data-t="familiaCielo"]').innerHTML=fmtT(m[0]);document.querySelector('[data-t="familiaCielo2"]').innerHTML=fmtT(m.slice(1).join("\n\n"));document.querySelector('[data-t="familiaCielo2"]').style.display=""}}
+   ["angelBox","angelBox2"].forEach(i=>{const b=$(i);b.style.display=b.querySelector("[data-t]").style.display==="none"?"none":""})}
   document.querySelectorAll("[data-sec]").forEach(sec=>{const k=sec.dataset.sec;
     sec.hidden=EV.ocultar.includes(k)||(k==="fotos"&&!(EV.api&&CLD))||(k==="recuerdos"&&!EV.photos.length)||(k==="historia"&&!EV.story.length)||(k==="programa"&&!EV.program.length)});
   const ed=EV.edad;DAYS=Math.round(ed*365.25);

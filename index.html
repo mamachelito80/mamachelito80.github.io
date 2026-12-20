@@ -760,10 +760,10 @@ const Auto=(()=>{let on=false,paused=false,idle=null,last=0,acc=0,raf=0,pos=0;co
   const max=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight);
   function bar(){const k=Math.min(1,scrollY/max()),h=gb.clientHeight;th.style.top=(k*h)+"px";fill.style.height=(k*h)+"px"}
   function frame(t){if(!on){raf=0;return}const dt=last?Math.min(.05,(t-last)/1000):0;last=t;
-    if(!paused&&!document.hidden){if(Math.abs(scrollY-pos)>6)pos=scrollY;pos=Math.min(max(),pos+SPEED*dt);document.documentElement.scrollTop=pos;document.body.scrollTop=pos;if(pos>=max()-2){stop(true);return}}
+    if(!paused&&!document.hidden){if(Math.abs(scrollY-pos)>6)pos=scrollY;pos=Math.min(max(),pos+SPEED*dt);window.scrollTo({top:pos,left:0,behavior:"instant"});if(pos>=max()-2){stop(true);return}}
     raf=requestAnimationFrame(frame)}
   function setBtn(){btn.textContent=paused?"▶ Continuar recorrido":"❚❚ Pausar recorrido";btn.setAttribute("aria-pressed",!paused)}
-  function start(){if(matchMedia("(prefers-reduced-motion: reduce)").matches){btn.classList.add("on");paused=true;setBtn();return}on=true;paused=false;last=0;acc=0;pos=scrollY;setBtn();btn.classList.add("on");if(!raf)raf=requestAnimationFrame(frame)}
+  function start(){on=true;paused=false;last=0;acc=0;pos=scrollY;setBtn();btn.classList.add("on");if(!raf)raf=requestAnimationFrame(frame)}
   function stop(end){on=false;paused=true;setBtn();if(end)btn.textContent="↑ Volver al inicio"}
   function hold(){if(!on)return;paused=true;setBtn();clearTimeout(idle);idle=setTimeout(()=>{if(on&&!manual){paused=false;last=0;pos=scrollY;setBtn()}},7000)}
   let manual=false;
@@ -778,7 +778,7 @@ const Auto=(()=>{let on=false,paused=false,idle=null,last=0,acc=0,raf=0,pos=0;co
   gb.addEventListener("pointermove",e=>{if(drag)go(e.clientY)});
   gb.addEventListener("pointerup",()=>{drag=false});
   addEventListener("scroll",bar,{passive:true});addEventListener("resize",bar);
-  return{start(){gb.classList.add("on");bar();setTimeout(start,1200)},hide(){on=false;gb.classList.remove("on");btn.classList.remove("on")}}})();
+  return{start(){gb.classList.add("on");bar();setTimeout(start,400)},hide(){on=false;gb.classList.remove("on");btn.classList.remove("on")}}})();
 // Cuenta regresiva
 const tick=()=>{const T=new Date(EV.start).getTime()||0;const s=Math.max(0,Math.floor((T-Date.now())/1000));
   $("cdD").textContent=Math.floor(s/86400);$("cdH").textContent=Math.floor(s%86400/3600);

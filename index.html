@@ -207,9 +207,9 @@ button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visib
 .ev .btn{margin-top:12px}
 
 /* Vestimenta */
-.dress{padding:28px 24px;text-align:center}
-.dress h3{font-size:32px;color:var(--head);margin-bottom:6px}
-.dress p{margin:0 0 14px;color:var(--soft)}
+.dress{padding:34px 26px 30px;text-align:center;background:linear-gradient(135deg,#fdf3d8,#f3dea8 60%,#e9cc8a);border:1.5px solid #9a7535;box-shadow:inset 0 0 0 5px #f3dda6,inset 0 0 0 6px #9a7535,0 12px 28px rgba(154,117,53,.35)}
+.dress .dr{width:54px;height:54px;color:#5a1830;margin:0 auto 6px;display:block}
+.dress p{margin:0 0 16px;font:600 italic 31px/1.3 "Cormorant Garamond",serif;color:#3a0c1d}
 .chips{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
 .chips span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;color:var(--soft)}
 .chips i{width:46px;height:46px;border-radius:50%;display:block;box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--gold)}
@@ -238,6 +238,8 @@ button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visib
 .vid .play svg{width:28px;height:28px;fill:#ead3a0;margin-left:5px}
 /* Libro de mensajes */
 .book{padding:26px 22px;display:grid;gap:14px}
+.mio{margin:0;padding:22px 20px 16px;text-align:center;background:linear-gradient(135deg,#fdf3d8,#f3dea8 60%,#e9cc8a);border:1.5px solid #9a7535;border-radius:4px;box-shadow:inset 0 0 0 4px #f3dda6,inset 0 0 0 5px #9a7535}
+.mio svg{width:34px;height:34px;color:#5a1830}.mio blockquote{margin:6px 0 8px;font:600 italic 23px/1.35 "Cormorant Garamond",serif;color:#3a0c1d}.mio figcaption{font:400 28px "Great Vibes",cursive;color:#5a1830}
 .book .ideas{display:flex;flex-wrap:wrap;gap:8px}
 .book .ideas button{min-height:44px;padding:0 16px;font-size:15px;font-weight:600;background:var(--alt);color:var(--head);box-shadow:inset 0 0 0 1px #b8914a}
 /* Barra dorada y avance automático */
@@ -460,7 +462,7 @@ footer b{display:block;font:400 44px/1.2 "Great Vibes",cursive;color:var(--gold2
   <h2 id="t-v" data-t="vestimentaTitulo">Código de vestimenta</h2>
   <p class="sub" data-t="vestimentaSub">Para que todos luzcamos en armonía con la festejada.</p>
   <div class="dress card">
-    <h3 id="vTitle"></h3>
+    <svg class="dr" viewBox="0 0 100 100" aria-hidden="true"><use href="#lrose"/></svg>
     <p id="vNote"></p>
     <div class="chips" id="chips"></div>
   </div>
@@ -575,7 +577,7 @@ function cldSubir(blob,carpeta){const f=new FormData();f.append("file",blob);f.a
   return fetch("https://api.cloudinary.com/v1_1/"+encodeURIComponent(CLD.cloudName)+"/image/upload",{method:"POST",body:f}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
 const fsKey=()=>"?key="+encodeURIComponent(FBC.apiKey||"");
 function fsWrite(path,obj,method){const fields={fecha:{timestampValue:new Date().toISOString()}};
-  Object.keys(obj).forEach(k=>fields[k]=typeof obj[k]==="number"?{integerValue:String(obj[k])}:{stringValue:String(obj[k]==null?"":obj[k])});
+  Object.keys(obj).forEach(k=>fields[k]=typeof obj[k]==="boolean"?{booleanValue:obj[k]}:typeof obj[k]==="number"?{integerValue:String(obj[k])}:{stringValue:String(obj[k]==null?"":obj[k])});
   return fetch(FSU+"/"+path+fsKey(),{method,headers:{"Content-Type":"application/json"},body:JSON.stringify({fields})}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
 const slug=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"sin-nombre";
 const okSrc=s=>typeof s==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(s)||/^[\w\-./]+$/.test(s)||(EMU&&/^http:\/\/127\.0\.0\.1:\d+\/[^\s"'<>]+$/.test(s)));
@@ -615,7 +617,7 @@ function aplicar(){
   if(dDone)$("dCount").textContent=DAYS.toLocaleString("es-MX");
   $("hName").textContent=EV.name;$("hFull").textContent=EV.short;$("hDate").textContent=EV.dateText+" · "+EV.city;
   $("lWhen").textContent=EV.dateText+" en "+EV.city;
-  $("vTitle").textContent=EV.dressTitle;$("vNote").textContent=EV.dressNote;$("rDeadline").textContent=EV.rsvpBy;
+  $("vNote").textContent=EV.dressNote;$("rDeadline").textContent=EV.rsvpBy;
   $("chips").innerHTML=EV.colors.map(([c,n])=>`<span><i style="background:${/^#[0-9a-f]{3,8}$/i.test(c)?c:"#ccc"}"></i>${esc(n)}</span>`).join("");
   $("fam").innerHTML=EV.kids.map(k=>`<li class="card">${LR}${esc(k)}</li>`).join("");$("fam").hidden=!EV.kids.length;
   const icon={misa:`<svg viewBox="0 0 44 56" aria-hidden="true"><use href="#cross"/></svg>`,fiesta:LR};
@@ -637,7 +639,8 @@ const CK="inv-config-"+EVID;
 try{merge(JSON.parse(localStorage.getItem(CK)||"null"))}catch(e){merge(null)}
 aplicar();
 if(FBC){fetch(FSU+"/invitaciones/"+encodeURIComponent(EVID)+fsKey()).then(r=>r.status===404?{}:r.ok?r.json():Promise.reject(r.status)).then(j=>{
-  let inv=null;try{inv=j.fields&&j.fields.json?JSON.parse(j.fields.json.stringValue):null}catch(e){}j={inv};
+  let inv=null;try{inv=j.fields&&j.fields.json?JSON.parse(j.fields.json.stringValue):null}catch(e){}
+  ALBUM=!!(j.fields&&j.fields.album&&j.fields.album.booleanValue);mostrarMio(false);j={inv};
   const t=JSON.stringify(j.inv||null);if(t===localStorage.getItem(CK))return;try{localStorage.setItem(CK,t)}catch(e){}merge(j.inv);aplicar();
   if(typeof tick==="function")tick()}).catch(()=>{})}
 // Adorno dorado bajo cada título
@@ -671,16 +674,24 @@ env.addEventListener("pointermove",e=>{if(env.classList.contains("open"))return;
 env.addEventListener("pointerleave",()=>{e3.style.setProperty("--ry","0deg");e3.style.setProperty("--rx","0deg")});
 seal.focus();
 
-// Libro de mensajes
-const bMsg=$("bMsg");
+// Libro de mensajes: cada invitado ve solo su propia dedicatoria; las demás están en el álbum (si la familia lo abre)
+const bMsg=$("bMsg"),MK="chelo80-msg-"+EVID;
+let ALBUM=false;
+function mostrarMio(gracias){let o=null;try{o=JSON.parse(localStorage.getItem(MK)||"null")}catch(e){}if(!o||!o.m){$("bOk").classList.remove("on");return}
+  $("bOk").innerHTML=(gracias?`<h3 style="font-size:26px;margin-bottom:6px;color:var(--head)">¡Gracias por tu mensaje!</h3><p style="margin:0 0 12px">Le llegó a la familia y se lo daremos a ${esc(EV.nick)} con mucho cariño.</p>`:"")
+   +`<figure class="mio"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#lrose"/></svg><blockquote>${esc(o.m).replace(/\n/g,"<br>")}</blockquote>${o.n?`<figcaption>${esc(o.n)}</figcaption>`:""}</figure>`
+   +(ALBUM?`<a class="btn btn-p" href="album.html?e=${encodeURIComponent(EVID)}" style="margin-top:14px">Leer las dedicatorias de los demás</a>`:`<p class="hint" style="margin:12px 0 0">Tu dedicatoria aparecerá en el álbum de la familia, que se abrirá pronto.</p>`);
+  $("bOk").classList.add("on")}
+mostrarMio(false);
 document.querySelectorAll(".ideas button").forEach(b=>b.addEventListener("click",()=>{bMsg.value=(bMsg.value?bMsg.value.trim()+" ":"")+b.dataset.t;bMsg.focus()}));
 const bLink=()=>{const n=$("bName").value.trim(),m=bMsg.value.trim();return "https://wa.me/"+(EV.whats||"")+"?text="+encodeURIComponent(`Mensaje para ${EV.nick} en sus ${EV.edad} años:\n\n${m}${n?"\n\nCon cariño, "+n:""}`)};
 
 $("bSend").addEventListener("click",async e=>{if(!bMsg.value.trim()){e.preventDefault();$("bErr").style.display="block";bMsg.focus();return}$("bErr").style.display="none";$("bSend").href=bLink();
   if(!EV.api)return;
   e.preventDefault();const b=$("bSend");if(b.dataset.busy)return;b.dataset.busy="1";b.textContent="Enviando…";
-  try{await fsWrite("eventos/"+EVID+"/mensajes",{nombre:$("bName").value.trim().slice(0,120),mensaje:bMsg.value.trim().slice(0,2000)},"POST");
-    $("bOk").innerHTML=`<h3 style="font-size:26px;margin-bottom:6px;color:var(--head)">¡Gracias por tu mensaje!</h3><p style="margin:0">Le llegó a la familia y se lo daremos a ${esc(EV.nick)} con mucho cariño.</p>`;$("bOk").classList.add("on");bMsg.value=""}
+  try{await fsWrite("eventos/"+EVID+"/mensajes",{nombre:$("bName").value.trim().slice(0,120),mensaje:bMsg.value.trim().slice(0,2000),publico:true},"POST");
+    try{localStorage.setItem(MK,JSON.stringify({n:$("bName").value.trim().slice(0,120),m:bMsg.value.trim().slice(0,2000)}))}catch(e){}
+    bMsg.value="";mostrarMio(true)}
   catch(err){$("bOk").innerHTML=`<p style="margin:0 0 12px">No se pudo enviar. Revisa tu internet o mándalo por WhatsApp:</p><a class="btn btn-p" href="${esc(bLink())}" target="_blank" rel="noopener">Enviar por WhatsApp</a>`;$("bOk").classList.add("on")}
   delete b.dataset.busy;b.textContent="Enviar mi mensaje"});
 // Fotos de los invitados

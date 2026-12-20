@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Álbum de dedicatorias</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Great+Vibes&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fbf5ea;--head:#5a1830;--gold:#c9a45c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#2a0a16;font:18px/1.6 "Nunito Sans",system-ui,sans-serif}
+header{background:radial-gradient(ellipse at 50% 30%,#7a2342,#3a0c1d 70%,#22060e);color:#f6ead8;text-align:center;padding:48px 20px 40px;border-bottom:3px solid var(--gold)}
+header svg{width:64px;height:64px;color:var(--gold)}
+header h1{font:600 clamp(34px,8vw,54px)/1.1 "Cormorant Garamond",serif;margin:6px 0 8px}
+header p{margin:0 auto;max-width:30em;font:italic 500 22px/1.35 "Cormorant Garamond",serif;color:#ecd6c6}
+main{max-width:1000px;margin:0 auto;padding:30px 18px 60px}
+.grid{columns:300px;column-gap:18px}
+.d{break-inside:avoid;margin:0 0 18px;padding:26px 22px 18px;text-align:center;background:linear-gradient(135deg,#fdf3d8,#f3dea8 60%,#e9cc8a);border:1.5px solid #9a7535;box-shadow:inset 0 0 0 4px #f3dda6,inset 0 0 0 5px #9a7535,0 8px 20px rgba(154,117,53,.3);border-radius:3px}
+.d svg{width:34px;height:34px;color:#5a1830}
+.d blockquote{margin:6px 0 10px;font:600 italic 23px/1.35 "Cormorant Garamond",serif;color:#3a0c1d;white-space:pre-wrap;overflow-wrap:anywhere}
+.d figcaption{font:400 30px/1.1 "Great Vibes",cursive;color:#5a1830}
+.msg{text-align:center;font:italic 500 24px/1.4 "Cormorant Garamond",serif;color:var(--head);padding:50px 10px}
+.back{display:block;width:max-content;margin:30px auto 0;padding:14px 26px;border-radius:30px;background:#5a1830;color:#f6ead8;text-decoration:none;font-weight:700;border:1px solid var(--gold)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lrose" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+      <path d="M50 44c-4-2-8 2-6 6 2 5 10 5 13 0 3-6-2-13-9-13-9 0-15 8-13 17 2 10 14 14 23 9 8-5 10-16 4-24"/>
+      <path d="M36 34c-9 4-12 16-6 26 6 9 20 12 30 6 9-6 13-17 9-27"/><path d="M30 44c-6 12 0 26 14 30 13 4 26-3 29-16"/>
+      <path d="M50 74c0 9-2 16-7 24"/><path d="M47 86c-9-5-18-3-22 3 8 4 16 3 22-3"/></g></symbol></svg>
+<header><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#lrose"/></svg><h1 id="tt">Álbum de dedicatorias</h1><p>Palabras de cariño de la familia y los amigos.</p></header>
+<main><div id="m" class="msg">Cargando…</div><a class="back" id="bk" href="index.html">Volver a la invitación</a></main>
+<script src="firebase-config.js"></script>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const E=(new URLSearchParams(location.search).get("e")||"").replace(/[^\w-]/g,"").slice(0,40);
+const C=window.FIREBASE_CONFIG;
+$("bk").href="index.html"+(E?"?e="+encodeURIComponent(E):"");
+function msg(t){$("m").className="msg";$("m").textContent=t}
+(async()=>{
+  if(!C||!E)return msg("Este enlace no está completo. Ábrelo desde la invitación.");
+  const U="https://firestore.googleapis.com/v1/projects/"+C.projectId+"/databases/(default)/documents",K="?key="+encodeURIComponent(C.apiKey||"");
+  try{
+    const r=await fetch(U+"/invitaciones/"+encodeURIComponent(E)+K);
+    const j=r.ok?await r.json():{};
+    try{const inv=JSON.parse(j.fields.json.stringValue);if(inv.datos&&inv.datos.nick)$("tt").textContent="Dedicatorias para "+inv.datos.nick}catch(e){}
+    if(!(j.fields&&j.fields.album&&j.fields.album.booleanValue))return msg("El álbum todavía no está abierto. La familia lo abrirá pronto; vuelve a visitarlo más tarde.");
+    const q=await fetch(U+"/eventos/"+encodeURIComponent(E)+":runQuery"+K,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"mensajes"}],where:{fieldFilter:{field:{fieldPath:"publico"},op:"EQUAL",value:{booleanValue:true}}}}})});
+    if(!q.ok)return msg("No se pudo abrir el álbum por ahora. Intenta de nuevo más tarde.");
+    const L=(await q.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{};return{n:(f.nombre&&f.nombre.stringValue)||"",m:(f.mensaje&&f.mensaje.stringValue)||"",t:(f.fecha&&f.fecha.timestampValue)||""}}).filter(x=>x.m).sort((a,b)=>a.t.localeCompare(b.t));
+    if(!L.length)return msg("Aún no hay dedicatorias en el álbum.");
+    $("m").className="grid";$("m").innerHTML=L.map(x=>`<figure class="d"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#lrose"/></svg><blockquote>${esc(x.m)}</blockquote>${x.n?`<figcaption>${esc(x.n)}</figcaption>`:""}</figure>`).join("");
+  }catch(e){msg("No se pudo abrir el álbum. Revisa tu internet e intenta de nuevo.")}
+})();
+</script>
+</body>
+</html>

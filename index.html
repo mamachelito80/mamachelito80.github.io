@@ -225,7 +225,7 @@ button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visib
 .gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .gal figure{margin:0;padding:8px 8px 10px;cursor:default}
 .gal .fr{aspect-ratio:3/4;position:relative;overflow:hidden;border-radius:3px;background:radial-gradient(circle at 50% 40%,#7a2342,#2a0814);display:grid;place-items:center;box-shadow:inset 0 0 0 1px #c9a45c,inset 0 0 0 5px #3a0c1d,inset 0 0 0 6px rgba(234,211,160,.5)}
-.gal .fr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gal .fr img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
 .gal .fr svg{width:44%;height:auto;color:#c9a45c;opacity:.7}
 .gal figcaption{text-align:center;font:600 19px/1.2 "Cormorant Garamond",serif;color:var(--head);margin-top:8px}
 .gal .ph-note{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:13px;color:#e6cfc0}
@@ -269,14 +269,18 @@ input[type=text],textarea{width:100%;font:18px "Nunito Sans",sans-serif;padding:
 .err{color:#b3261e;font-size:16px;margin:4px 0 0;display:none}
 [hidden]{display:none!important}
 .vid .scr iframe{width:100%;height:100%;border:0;display:block;background:#000}
-.ph img.real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph{background:radial-gradient(circle at 50% 40%,#7a2342,#2a0814)}.ph img.real{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
 .book input[type=file]{width:100%;font:16px "Nunito Sans",sans-serif;padding:14px;border:1.5px dashed var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 input[type=tel]{width:100%;font:18px "Nunito Sans",sans-serif;padding:14px 16px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 .pases{margin:6px 0 0;font-size:16px;color:var(--soft);font-weight:600}
-.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;cursor:zoom-in}
 footer{text-align:center;padding:40px 18px 52px;color:#e6cfc0}
 footer b{display:block;font:400 44px/1.2 "Great Vibes",cursive;color:var(--gold2)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}.gl path,#lines path{stroke-dashoffset:0!important;opacity:.5!important}}
+#lb{position:fixed;inset:0;z-index:200;background:rgba(20,4,10,.94);display:none;touch-action:none;overflow:hidden}#lb.on{display:block}
+#lb img{position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform-origin:0 0;user-select:none;-webkit-user-drag:none;will-change:transform}
+#lb button{position:absolute;top:12px;right:12px;z-index:2;font:700 18px "Nunito Sans",sans-serif;padding:12px 20px;border-radius:30px;border:1px solid #c9a45c;background:#3a0c1d;color:#f3e3b8}
+#lb .hint{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#e6cfc0;font:15px "Nunito Sans",sans-serif;pointer-events:none}
 </style>
 </head>
 <body>
@@ -818,6 +822,26 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();
   $("ok").classList.add("on");btn.disabled=false;btn.textContent="Actualizar confirmación";$("ok").scrollIntoView({behavior:"smooth",block:"center"});
 });
 }
+</script>
+<div id="lb" role="dialog" aria-label="Foto ampliada"><button type="button" id="lbX">Cerrar</button><img id="lbI" alt=""><div class="hint">Pellizca o toca dos veces para acercar</div></div>
+<script>
+// Visor de fotos: pellizco, rueda, doble toque y arrastre
+(function(){const lb=document.getElementById("lb"),im=document.getElementById("lbI");let sc=1,x=0,y=0,bw=0,bh=0,pts=new Map(),d0=0,s0=1,last=0;
+function ap(){im.style.transform=`translate(${x}px,${y}px) scale(${sc})`}
+function cl(){const W=lb.clientWidth,H=lb.clientHeight,w=bw*sc,h=bh*sc;x=w<=W?(W-w)/2:Math.min(0,Math.max(W-w,x));y=h<=H?(H-h)/2:Math.min(0,Math.max(H-h,y))}
+function fit(){const W=lb.clientWidth,H=lb.clientHeight,r=Math.min(W/im.naturalWidth,H/im.naturalHeight,1e9);bw=im.naturalWidth*r;bh=im.naturalHeight*r;im.style.width=bw+"px";im.style.height=bh+"px";im.style.maxWidth=im.style.maxHeight="none";im.style.left=im.style.top="0";sc=1;cl();ap()}
+function zoomAt(cx,cy,ns){ns=Math.min(6,Math.max(1,ns));x=cx-(cx-x)*ns/sc;y=cy-(cy-y)*ns/sc;sc=ns;cl();ap()}
+function open(src){im.style.width=im.style.height="";im.removeAttribute("style");im.onload=fit;im.src=src;lb.classList.add("on");document.body.style.overflow="hidden"}
+function close(){lb.classList.remove("on");document.body.style.overflow="";im.removeAttribute("src")}
+document.addEventListener("click",e=>{const t=e.target;if(t.tagName==="IMG"&&t.closest(".gal .fr,.ph,.pgrid"))open(t.currentSrc||t.src)});
+document.getElementById("lbX").onclick=close;document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+lb.addEventListener("pointerdown",e=>{if(e.target.id==="lbX")return;lb.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const[a,b]=[...pts.values()];d0=Math.hypot(a[0]-b[0],a[1]-b[1]);s0=sc}
+ if(pts.size===1){const n=Date.now();if(n-last<300){sc>1.05?(sc=1,cl(),ap()):zoomAt(e.clientX,e.clientY,2.5);last=0}else last=n}});
+lb.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);if(pts.size===2){pts.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...pts.values()];zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,s0*Math.hypot(a[0]-b[0],a[1]-b[1])/d0)}else if(sc>1){x+=e.clientX-p[0];y+=e.clientY-p[1];pts.set(e.pointerId,[e.clientX,e.clientY]);cl();ap()}else pts.set(e.pointerId,[e.clientX,e.clientY])});
+["pointerup","pointercancel"].forEach(n=>lb.addEventListener(n,e=>{pts.delete(e.pointerId);if(pts.size===1){const[a]=[...pts.values()];}}));
+lb.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,sc*(e.deltaY<0?1.15:1/1.15))},{passive:false});
+window.addEventListener("resize",()=>{if(lb.classList.contains("on"))fit()});
+})();
 </script>
 </body>
 </html>

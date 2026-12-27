@@ -514,7 +514,7 @@ footer b{display:block;font:400 44px/1.2 "Great Vibes",cursive;color:var(--gold2
         </div></div>
       <div id="guestsBox"><label id="l-g">¿Cuántas personas asisten, contándote?</label>
         <div class="step" aria-labelledby="l-g"><button type="button" id="gMinus" aria-label="Quitar una persona">−</button><output id="g" aria-live="polite">1</output><button type="button" id="gPlus" aria-label="Agregar una persona">+</button></div><p class="pases" id="pasesNote" hidden></p></div>
-      <div id="aleBox"><label for="al">¿Alguna alergia o necesidad especial? (opcional)</label><input type="text" id="al" placeholder="Ej. diabetes, vegetariano, silla de ruedas"></div>
+      <div id="aleBox" hidden><label for="al" data-t="alergiasPregunta">¿Alguna alergia o necesidad especial? (opcional)</label><input type="text" id="al" placeholder="Ej. diabetes, vegetariano, silla de ruedas"></div>
       <div id="telBox" hidden><label for="tl">Tu WhatsApp (opcional)</label><input type="tel" id="tl" autocomplete="tel" inputmode="tel" placeholder="10 dígitos"></div>
       <div><label for="ms">Un mensaje o bendición para Mamá Chelo (opcional)</label><textarea id="ms" rows="3" placeholder="Unas palabras con cariño…"></textarea></div>
       <button type="submit" class="btn-p" id="sendBtn">Enviar confirmación</button>
@@ -583,7 +583,7 @@ const slug=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/
 const okSrc=s=>typeof s==="string"&&(/^https:\/\/[^\s"'<>]+$/.test(s)||/^[\w\-./]+$/.test(s)||(EMU&&/^http:\/\/127\.0\.0\.1:\d+\/[^\s"'<>]+$/.test(s)));
 const fmtT=s=>esc(s).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
 function merge(c){
-  Object.keys(BASE).forEach(k=>EV[k]=JSON.parse(JSON.stringify(BASE[k])));EV.textos={};EV.ocultar=[];EV.api=!!FBC;
+  Object.keys(BASE).forEach(k=>EV[k]=JSON.parse(JSON.stringify(BASE[k])));EV.textos={};EV.ocultar=[];EV.alergias=false;EV.api=!!FBC;
   if(!c)return;const d=c.datos||{};
   ["nick","name","short","start","end","dateText","city","rsvpBy","whats","dressTitle","dressNote"].forEach(k=>{if(typeof d[k]==="string"&&d[k].trim())EV[k]=d[k]});
   if(+d.edad>0)EV.edad=+d.edad;
@@ -591,6 +591,7 @@ function merge(c){
   if(typeof c.video==="string")EV.video=c.video;
   if(c.textos&&typeof c.textos==="object")EV.textos=c.textos;
   if(Array.isArray(c.ocultar))EV.ocultar=c.ocultar;
+  EV.alergias=c.alergias===true; // la pregunta de alergias solo sale si se activa en Chelito
 }
 function vidHTML(v){
   let m=v&&v.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
@@ -632,6 +633,7 @@ function aplicar(){
   // Formularios según haya panel o no
   $("bSend").textContent=EV.api?"Enviar mi mensaje":"Enviar mi mensaje por WhatsApp";
   $("telBox").hidden=!EV.api;
+  $("aleBox").hidden=!EV.alergias;
 }
 let dDone=false;
 const gc=d=>{const t=new Date(d);return isNaN(t)?"":t.toISOString().replace(/[-:]|\.\d{3}/g,"")};
@@ -824,7 +826,7 @@ let db=null,uid=null;
 
 $("f").addEventListener("submit",async e=>{e.preventDefault();
   const name=$("nm").value.trim();if(!name){$("nmErr").style.display="block";$("nm").focus();return}$("nmErr").style.display="none";
-  const att=$("aY").checked?"si":"no",msg=$("ms").value.trim(),ale=$("al").value.trim(),tel=$("tl").value.trim();
+  const att=$("aY").checked?"si":"no",msg=$("ms").value.trim(),ale=EV.alergias?$("al").value.trim():"",tel=$("tl").value.trim();
   const btn=$("sendBtn");btn.disabled=true;btn.textContent="Enviando…";
   let saved=false,toPanel=false;
   if(FBC){try{await fsWrite("eventos/"+EVID+"/respuestas/"+(GID||"n-"+slug(name)),{gid:GID,nombre:name.slice(0,120),asiste:att,personas:att==="si"?n:0,alergias:ale.slice(0,300),telefono:tel.slice(0,30),mensaje:msg.slice(0,2000)},"PATCH");toPanel=saved=true}catch(err){}}

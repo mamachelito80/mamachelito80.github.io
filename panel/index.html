@@ -473,6 +473,7 @@ function vAntes(){
   const pases=inv.reduce((a,g)=>a+(+g.pases||1),0);
   const resp=inv.length?Math.round((inv.length-wait)/inv.length*100):0;
   const ale=[...X.por.values(),...X.sueltas].filter(r=>r.alergias&&r.asiste==="si");
+  const verAle=!!(d.inv&&d.inv.alergias)||ale.length>0; // se oculta si no se pregunta y nadie ha escrito nada
   const recs=filas0(),recMan=EV.fecha===mananaISO()&&recs.length>0;
   const pend=d.pendientes,hechos=pend.filter(p=>p.hecho).length,gTot=d.gastos.reduce((a,g)=>a+g.monto,0),gPag=d.gastos.filter(g=>g.pagado).reduce((a,g)=>a+g.monto,0);
   // lista de invitados filtrada
@@ -481,7 +482,7 @@ function vAntes(){
     .sort((a,b)=>a.g.nombre.localeCompare(b.g.nombre,"es"));
   const chip=(k,t,n)=>`<button class="chip" data-filtro="${k}" aria-pressed="${UI.filtro===k}">${t} (${n})</button>`;
   return`<p class="phase">Antes del evento: sabe quién viene y que no se te pase nada.</p>
-  <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a><a href="#s-ale">Alergias y necesidades</a><a href="#s-rec">Recordatorio</a><a href="#s-pen">Pendientes</a><a href="#s-gas">Gastos</a></div>
+  <div class="jump"><a href="#s-res">Resumen</a><a href="#s-inv">Invitados</a>${verAle?`<a href="#s-ale">Alergias y necesidades</a>`:""}<a href="#s-rec">Recordatorio</a><a href="#s-pen">Pendientes</a><a href="#s-gas">Gastos</a></div>
 
   <section class="sec" id="s-res"><div class="sechead"><div><h2>Resumen</h2><p>${esc(EV.fecha?fmtDay(EV.fecha):"")}${EV.lugar?" · "+esc(EV.lugar):""}</p></div></div>
     <div class="kpis">
@@ -517,9 +518,9 @@ function vAntes(){
     <p class="hint">WhatsApp no deja mandar mensajes solo, sin que alguien toque Enviar. Por eso Chelito te deja todo listo y tú solo tocas <b>Recordar</b> y <b>Enviar</b> en cada uno. «Avisarme en mi calendario» te manda una alarma a las 9 de la mañana del día anterior.</p>
   </section>
 
-  <section class="sec" id="s-ale"><div class="sechead"><div><h2>Alergias y necesidades especiales</h2><p>Para avisar a la cocina y preparar lugares cómodos.</p></div></div>
+  ${verAle?`<section class="sec" id="s-ale"><div class="sechead"><div><h2>Alergias y necesidades especiales</h2><p>Para avisar a la cocina y preparar lugares cómodos.</p></div></div>
     <div class="list">${ale.length?ale.map(r=>`<div class="row"><div><div class="who">${esc(r.nombre)}</div><div class="meta"><span>⚠ ${esc(r.alergias)}</span></div></div></div>`).join(""):`<div class="empty">Nadie ha indicado alergias o necesidades especiales.</div>`}</div>
-  </section>
+  </section>`:""}
 
   <section class="sec" id="s-pen"><div class="sechead"><div><h2>Pendientes del evento</h2><p>${hechos} de ${pend.length} listos. Anota quién se encarga de cada cosa.</p></div>
     <div class="chips"><button class="btn-p btn-s" data-act="nuevoPen">+ Agregar pendiente</button>${pend.length?`<button class="btn-g btn-s" data-act="compartirPen">Compartir lo que falta</button>`:""}${pend.length<3?`<button class="btn-o btn-s" data-act="sugeridos">Usar lista sugerida</button>`:""}</div></div>
@@ -622,7 +623,7 @@ function vDespues(){
 /* ---------------- INVITACIÓN (editor) ---------------- */
 let TPL=null,TPLerr=false;
 const SECC=[["dias","Días vividos (contador de días)"],["cuenta","Cuenta regresiva"],["versiculo","Versículo"],["historia","Su historia (línea de tiempo)"],["recuerdos","Recuerdos (galería de fotos)"],["familia","Familia"],["video","Video de la familia"],["programa","Programa (misa y recepción)"],["vestimenta","Código de vestimenta"],["libro","Libro de mensajes"],["fotos","Comparte tus fotos (los invitados suben fotos)"]];
-const TLAB={envFaltan:"Sobre: texto sobre la cuenta regresiva",envIntro:"Sobre: frase de arriba",envPara:"Sobre: nombre grande",envCarta:"Sobre: nombre en la tarjeta",portadaPre:"Portada: frase de arriba",portadaAnos:"Portada: «años de vida de»",portadaNota:"Portada: nota pequeña",diasTexto:"Días vividos: frase",diasFinal:"Días vividos: frase final",faltaTitulo:"Cuenta regresiva: título",faltaSub:"Cuenta regresiva: frase",versiculo:"Versículo: texto",versiculoCita:"Versículo: cita",versiculoNota:"Versículo: frase de abajo",historiaTitulo:"Historia: título",historiaSub:"Historia: frase",recuerdosTitulo:"Recuerdos: título",recuerdosSub:"Recuerdos: frase",familiaTitulo:"Familia: título",familiaSub:"Familia: frase",familiaTodos:"Familia: nietos, bisnietos y demás",familiaCielo:"Familia: recuerdo de quienes están en el cielo",familiaCielo2:"Familia: segunda tarjeta del cielo (otros familiares)",videoTitulo:"Video: título",videoSub:"Video: frase",programaTitulo:"Programa: título",vestimentaTitulo:"Vestimenta: título",vestimentaSub:"Vestimenta: frase",libroTitulo:"Libro de mensajes: título",libroSub:"Libro de mensajes: frase",fotosTitulo:"Comparte tus fotos: título",fotosSub:"Comparte tus fotos: frase",confirmarTitulo:"Confirmación: título",firma:"Despedida: firma",firmaSub:"Despedida: debajo de la firma"};
+const TLAB={envFaltan:"Sobre: texto sobre la cuenta regresiva",envIntro:"Sobre: frase de arriba",envPara:"Sobre: nombre grande",envCarta:"Sobre: nombre en la tarjeta",portadaPre:"Portada: frase de arriba",portadaAnos:"Portada: «años de vida de»",portadaNota:"Portada: nota pequeña",diasTexto:"Días vividos: frase",diasFinal:"Días vividos: frase final",faltaTitulo:"Cuenta regresiva: título",faltaSub:"Cuenta regresiva: frase",versiculo:"Versículo: texto",versiculoCita:"Versículo: cita",versiculoNota:"Versículo: frase de abajo",historiaTitulo:"Historia: título",historiaSub:"Historia: frase",recuerdosTitulo:"Recuerdos: título",recuerdosSub:"Recuerdos: frase",familiaTitulo:"Familia: título",familiaSub:"Familia: frase",familiaTodos:"Familia: nietos, bisnietos y demás",familiaCielo:"Familia: recuerdo de quienes están en el cielo",familiaCielo2:"Familia: segunda tarjeta del cielo (otros familiares)",videoTitulo:"Video: título",videoSub:"Video: frase",programaTitulo:"Programa: título",vestimentaTitulo:"Vestimenta: título",vestimentaSub:"Vestimenta: frase",libroTitulo:"Libro de mensajes: título",libroSub:"Libro de mensajes: frase",fotosTitulo:"Comparte tus fotos: título",fotosSub:"Comparte tus fotos: frase",confirmarTitulo:"Confirmación: título",alergiasPregunta:"Confirmación: pregunta de alergias (si la muestras)",firma:"Despedida: firma",firmaSub:"Despedida: debajo de la firma"};
 async function cargarPlantilla(){
   if(TPL||TPLerr)return;
   try{const h=await (await fetch("../index.html",{cache:"no-store"})).text();
@@ -724,7 +725,7 @@ function vInvitacion(){
   </section>
 
   <section class="sec" id="i-sec"><div class="sechead"><div><h2>Mostrar u ocultar secciones</h2><p>Quita la palomita para esconder una sección de la invitación.</p></div></div>
-    <div class="secs">${SECC.map(([k,t])=>`<label><input type="checkbox" class="check" data-act="secToggle" data-k="${k}" ${oc.includes(k)?"":"checked"}>${esc(t)}</label>`).join("")}</div>
+    <div class="secs">${SECC.map(([k,t])=>`<label><input type="checkbox" class="check" data-act="secToggle" data-k="${k}" ${oc.includes(k)?"":"checked"}>${esc(t)}</label>`).join("")}<label><input type="checkbox" class="check" data-act="secAle" ${i.alergias?"checked":""}>Pregunta de alergias o necesidades (al confirmar)</label></div>
     ${!CON?`<p class="hint">«Comparte tus fotos» aparece en la invitación cuando entras con la clave.</p>`:""}
   </section>
 
@@ -775,6 +776,7 @@ async function accionInv(a,t){
         EV.fecha=o.fecha;if(o.hora){const[h,m]=o.hora.split(":");EV.hora=((+h%12)||12)+":"+m+(+h<12?" a. m.":" p. m.")}
         inv().datos={nick:o.nick,name:o.name,short:o.short,edad:o.edad||datoVal("edad"),start:o.fecha+"T"+hh+":00-06:00",end:fin+"T"+ff+":00-06:00",dateText:dt,city:o.city,rsvpBy:o.rsvpBy,whats:phone(o.whats),dressTitle:datoVal("dressTitle"),dressNote:datoVal("dressNote")};cambio()});break}
     case"secToggle":{const i=inv();i.ocultar=(i.ocultar||[]).filter(x=>x!==t.dataset.k);if(!t.checked)i.ocultar.push(t.dataset.k);cambio();break}
+    case"secAle":{inv().alergias=t.checked;cambio();break}
     case"invRestaurar":if(confirm("¿Volver a la versión original de esta parte?")){delete inv()[t.dataset.k];cambio()}break;
     case"galSubir":{const src=await subirFotos(true);if(src.length){const ph=invVal("photos")||[];src.forEach(s=>ph.push({src:s,cap:""}));setLista("photos",ph)}break}
     case"galFoto":{const [s1]=await subirFotos(false);if(s1){const ph=invVal("photos");ph[n].src=s1;setLista("photos",ph)}break}

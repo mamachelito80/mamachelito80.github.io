@@ -540,7 +540,7 @@ const EV={
   ],
   dressTitle:"Formal", dressNote:"Te sugerimos lucir tonos de rosa, en honor a sus flores favoritas. Por favor evita el color blanco.",
   colors:[["#e8a5b5","Rosa"],["#c97b8a","Palo de rosa"],["#7d2944","Vino"],["#c9a45c","Dorado"]],
-  rsvpBy:"Confírmanos antes del 20 de diciembre de 2026.",
+  rsvpBy:"Confírmanos antes del 30 de diciembre de 2026.",
   angel:"Misael",
   kids:["Porfirio","María de los Ángeles","Juan José","Leobardo","Patricia","Erik"],
   photos:[ // ejemplo: aquí van las fotos reales (archivo y pie de foto)
@@ -587,6 +587,7 @@ function merge(c){
   if(!c)return;const d=c.datos||{};
   ["nick","name","short","start","end","dateText","city","rsvpBy","whats","dressTitle","dressNote"].forEach(k=>{if(typeof d[k]==="string"&&d[k].trim())EV[k]=d[k]});
   if(+d.edad>0)EV.edad=+d.edad;
+  EV.rsvpBy=EV.rsvpBy.replace("28 de diciembre","30 de diciembre"); // Erik movió la fecha límite; corrige lo ya guardado desde Chelito
   ["program","story","kids","photos","colors"].forEach(k=>{if(Array.isArray(c[k]))EV[k]=c[k]});
   if(typeof c.video==="string")EV.video=c.video;
   if(c.textos&&typeof c.textos==="object")EV.textos=c.textos;

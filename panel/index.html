@@ -636,7 +636,8 @@ async function cargarPlantilla(){
 }
 const inv=()=>{const d=D();return d.inv||(d.inv={})};
 function invVal(k){const i=D().inv||{};if(i[k]!==undefined)return i[k];return TPL?JSON.parse(JSON.stringify(TPL.base[k]??null)):null}
-function datoVal(k){const i=D().inv||{};const v=i.datos&&i.datos[k];return v!=null&&v!==""?v:(TPL?TPL.base[k]:"")}
+function datoVal(k){const i=D().inv||{};const v=i.datos&&i.datos[k];if(k==="rsvpBy"&&v)return v.replace("28 de diciembre","30 de diciembre"); // Erik movió la fecha límite
+  return v!=null&&v!==""?v:(TPL?TPL.base[k]:"")}
 function textoVal(k){const t=(D().inv||{}).textos||{};return typeof t[k]==="string"?t[k]:(TPL.textos.find(x=>x[0]===k)||[,""])[1]}
 function setLista(k,arr){inv()[k]=arr;cambio()}
 const isoParts=s=>{const m=String(s||"").match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);return m?[m[1],m[2]]:["",""]};
